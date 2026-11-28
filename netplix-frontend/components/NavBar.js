@@ -131,7 +131,7 @@ function BrandLink({ isDashboard, isLoggedIn }) {
       <img src="https://img.icons8.com/color/48/film-reel.png" alt="Home" className="app-brand-film" />
       <img src="/icons8-dvd-logo-100.png" alt="DVD Logo" className="app-brand-dvd" />
       <span className="app-brand-text">Holic</span>
-      <img src="/snake-icon-black.webp" alt="Snake Icon" className="app-brand-snake" />
+      <img src="/snake-icon-body.webp" alt="Snake Icon" className="app-brand-snake" />
     </Link>
   );
 }
