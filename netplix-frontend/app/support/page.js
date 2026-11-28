@@ -1,15 +1,12 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { navigateBack } from "@/lib/navigateBack";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mail, HelpCircle, ChevronDown, Undo2, Send, CheckCircle, AlertCircle } from "lucide-react";
+import { Mail, HelpCircle, ChevronDown, Send, CheckCircle, AlertCircle } from "lucide-react";
 import axios from "@/lib/axiosConfig";
 
 function Support() {
-  const router = useRouter();
   const { t } = useTranslation();
   const [expandedFAQ, setExpandedFAQ] = useState(null);
   const [message, setMessage] = useState("");
@@ -182,42 +179,6 @@ function Support() {
         initial="hidden"
         animate="visible"
       >
-        {/* Back Button */}
-        <motion.button
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5 }}
-          onClick={() => navigateBack(router, "/dashboard")}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "40px",
-            height: "40px",
-            padding: 0,
-            background: "linear-gradient(135deg, rgba(255,59,92,0.15), rgba(91,140,255,0.15))",
-            border: "1px solid rgba(255,255,255,0.12)",
-            borderRadius: "50%",
-            color: "rgba(255,255,255,0.85)",
-            cursor: "pointer",
-            transition: "all 0.25s ease",
-            marginBottom: "32px",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = "linear-gradient(135deg, rgba(255,59,92,0.3), rgba(91,140,255,0.3))";
-            e.currentTarget.style.transform = "scale(1.1)";
-            e.currentTarget.style.boxShadow = "0 4px 16px rgba(255,59,92,0.25)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = "linear-gradient(135deg, rgba(255,59,92,0.15), rgba(91,140,255,0.15))";
-            e.currentTarget.style.transform = "scale(1)";
-            e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.2)";
-          }}
-        >
-          <Undo2 size={20} strokeWidth={2.5} />
-        </motion.button>
-
         {/* Header */}
         <motion.div
           variants={fadeInUp}

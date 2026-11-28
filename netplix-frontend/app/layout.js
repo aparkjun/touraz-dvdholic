@@ -4,7 +4,6 @@ import "./globals.css";
 import NavBar from "@/components/NavBar";
 import Providers from "@/components/Providers";
 import AppRouteTheme from "@/components/AppRouteTheme";
-import FloatingBackButton from "@/components/FloatingBackButton";
 import AdSenseScript from "@/components/AdSenseScript";
 import { getAdSenseClient } from "@/lib/adsense";
 
@@ -55,7 +54,6 @@ export default function RootLayout({ children }) {
               <div className="app-route-wrap">
                 {children}
               </div>
-              <FloatingBackButton />
             </div>
           </AppRouteTheme>
         </Providers>
