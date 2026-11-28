@@ -115,7 +115,7 @@ function ErrorState({ kind, onRetry, t }) {
   );
 }
 
-function LoginForm({ onLogin }) {
+function LoginForm({ onLogin, notice }) {
   const { t } = useTranslation();
   const [adminId, setAdminId] = useState("");
   const [password, setPassword] = useState("");
@@ -135,7 +135,7 @@ function LoginForm({ onLogin }) {
       const res = await axios.post("/api/v1/admin/login", {
         adminId: adminId.trim(),
         password,
-      });
+      }, { timeout: 20000 });
       if (res.data?.success && res.data?.data?.token) {
         localStorage.setItem("adminToken", res.data.data.token);
         if (typeof window !== "undefined") {
@@ -146,7 +146,9 @@ function LoginForm({ onLogin }) {
         setError(t("admin.loginFailed"));
       }
     } catch (err) {
-      const msg = err.response?.data?.message || t("admin.loginFailed");
+      const msg = isTimeoutError(err)
+        ? t("admin.loginTimeout", "서버 응답이 늦어요. 잠시 후 다시 로그인해 주세요.")
+        : (err.response?.data?.message || t("admin.loginFailed"));
       setError(msg);
     } finally {
       setLoading(false);
@@ -278,6 +280,11 @@ function LoginForm({ onLogin }) {
                 </button>
               </div>
             </div>
+            {!error && notice === "expired" && (
+              <p style={{ color: "#b45309", fontSize: "13px", marginBottom: "12px", textAlign: "center" }}>
+                {t("admin.sessionExpired", "서버가 다시 시작되어 로그인이 풀렸습니다. 아이디와 비밀번호를 다시 입력해 주세요.")}
+              </p>
+            )}
             {error && (
               <motion.p
                 initial={{ opacity: 0 }}
@@ -362,7 +369,7 @@ function Dashboard({ onLogout }) {
       );
       if (has401) {
         localStorage.removeItem("adminToken");
-        onLogout();
+        onLogout("expired");
         return;
       }
       if (a.status === "fulfilled" && a.value?.data?.success) setAdmins(a.value.data.data || []);
@@ -377,7 +384,7 @@ function Dashboard({ onLogout }) {
     } catch (e) {
       if (e?.response?.status === 401) {
         localStorage.removeItem("adminToken");
-        onLogout();
+        onLogout("expired");
       } else {
         console.error("대시보드 데이터 로드 실패:", e);
         setDashboardError(isTimeoutError(e) ? "timeout" : "error");
@@ -404,7 +411,7 @@ function Dashboard({ onLogout }) {
     } catch (e) {
       if (e?.response?.status === 401) {
         localStorage.removeItem("adminToken");
-        onLogout();
+        onLogout("expired");
       } else {
         console.error("인사이트 로드 실패:", e);
         setInsightsError(isTimeoutError(e) ? "timeout" : "error");
@@ -442,7 +449,7 @@ function Dashboard({ onLogout }) {
     } catch (e) {
       if (e?.response?.status === 401) {
         localStorage.removeItem("adminToken");
-        onLogout();
+        onLogout("expired");
       } else {
         console.error("무장애 커버리지 로드 실패:", e);
         setAccessibilityError(isTimeoutError(e) ? "timeout" : "error");
@@ -479,7 +486,7 @@ function Dashboard({ onLogout }) {
     } catch (e) {
       if (e?.response?.status === 401) {
         localStorage.removeItem("adminToken");
-        onLogout();
+        onLogout("expired");
       } else {
         console.error("반려동물 커버리지 로드 실패:", e);
         setPetCoverageError(isTimeoutError(e) ? "timeout" : "error");
@@ -515,7 +522,7 @@ function Dashboard({ onLogout }) {
     } catch (e) {
       if (e?.response?.status === 401) {
         localStorage.removeItem("adminToken");
-        onLogout();
+        onLogout("expired");
       } else {
         console.error("승인 대기 매핑 로드 실패:", e);
         setPendingMappingsError(isTimeoutError(e) ? "timeout" : "error");
@@ -1817,23 +1824,32 @@ function PetFriendlyCoveragePanel({ data, loading, error, activeType, onTypeChan
 
 function Admin() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState("");
 
   useEffect(() => {
     setIsLoggedIn(!!localStorage.getItem("adminToken"));
   }, []);
 
-  const handleLogin = () => setIsLoggedIn(true);
-  const handleLogout = () => {
+  const handleLogin = () => {
+    setSessionNotice("");
+    setIsLoggedIn(true);
+  };
+  const handleLogout = (reason) => {
     localStorage.removeItem("adminToken");
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("admin-token-stored"));
     }
+    setSessionNotice(reason === "expired" ? "expired" : "");
     setIsLoggedIn(false);
   };
 
   return (
     <>
-      {!isLoggedIn ? <LoginForm onLogin={handleLogin} /> : <Dashboard onLogout={handleLogout} />}
+      {!isLoggedIn ? (
+        <LoginForm onLogin={handleLogin} notice={sessionNotice} />
+      ) : (
+        <Dashboard onLogout={handleLogout} />
+      )}
     </>
   );
 }

@@ -25,6 +25,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     public void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws IOException, ServletException {
         String requestURI = request.getRequestURI();
+        // 관리자 토큰도 같은 JWT 비밀키로 서명된다. 회원 필터가 먼저 풀어 보면
+        // userId 가 없어 예외가 나고, 그 예외가 관리자 요청마다 로그를 오염시킨다.
+        if (requestURI.startsWith("/api/v1/admin/")
+                || ("POST".equals(request.getMethod()) && "/api/v1/cine-trip/auto-map".equals(requestURI))) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         String token = resolveToken(request);
 
         System.out.println("========== JWT 필터 디버깅 ==========");
