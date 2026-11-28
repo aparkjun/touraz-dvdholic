@@ -88,6 +88,10 @@ final class OneStoreUnlockBilling implements PurchasesUpdatedListener {
     }
 
     void purchase(PluginCall call) {
+        purchase(call, 0);
+    }
+
+    private void purchase(PluginCall call, int attempt) {
         call.setKeepAlive(true);
         runWhenReady(call, true, () -> queryDetails(call, details -> {
             if (details == null) {
@@ -105,10 +109,22 @@ final class OneStoreUnlockBilling implements PurchasesUpdatedListener {
                     .build();
             pendingPurchase = call;
             main.post(() -> {
-                IapResult launched = client.launchPurchaseFlow(activity, flow);
-                if (!launched.isSuccess()) {
+                try {
+                    IapResult launched = client.launchPurchaseFlow(activity, flow);
+                    if (launched.isSuccess()) return;
                     pendingPurchase = null;
-                    handleNeed(call, launched, true, () -> purchase(call));
+                    if (launched.getResponseCode() == PurchaseClient.ResponseCode.RESULT_ITEM_ALREADY_OWNED) {
+                        queryOwned(call, true);
+                        return;
+                    }
+                    if (attempt >= 1) {
+                        reject(call, "PURCHASE_FAILED", launched.getMessage() == null ? "결제가 완료되지 않았습니다." : launched.getMessage());
+                        return;
+                    }
+                    handleNeed(call, launched, true, () -> purchase(call, attempt + 1));
+                } catch (Throwable t) {
+                    pendingPurchase = null;
+                    reject(call, "LAUNCH_FAILED", t.getMessage() == null ? "결제 화면을 열지 못했습니다." : t.getMessage());
                 }
             });
         }));
@@ -135,7 +151,7 @@ final class OneStoreUnlockBilling implements PurchasesUpdatedListener {
         if (!iapResult.isSuccess() || purchases == null) {
             pendingPurchase = null;
             if (call != null) {
-                handleNeed(call, iapResult, true, () -> purchase(call));
+                handleNeed(call, iapResult, true, () -> purchase(call, 1));
             }
             return;
         }

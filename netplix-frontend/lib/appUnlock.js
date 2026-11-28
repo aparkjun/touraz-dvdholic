@@ -60,18 +60,29 @@ export async function queryUnlocked() {
   }
 }
 
+function withTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export async function restoreUnlock() {
-  const res = await Promise.race([
+  const res = await withTimeout(
     AppUnlock.restore(),
-    new Promise((_, reject) => {
-      setTimeout(() => reject(new Error("스토어 응답이 없어요. 잠시 후 다시 시도해 주세요.")), 20000);
-    }),
-  ]);
+    20000,
+    "스토어 응답이 없어요. 잠시 후 다시 시도해 주세요."
+  );
   return !!res?.unlocked;
 }
 
 export async function purchaseUnlock() {
-  const res = await AppUnlock.purchase();
+  const res = await withTimeout(
+    AppUnlock.purchase(),
+    90000,
+    "결제 화면이 열리지 않았어요. 잠시 후 다시 시도해 주세요."
+  );
   return res || { unlocked: false };
 }
 

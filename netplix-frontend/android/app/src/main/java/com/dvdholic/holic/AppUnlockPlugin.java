@@ -45,6 +45,7 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
     private final List<Runnable> onReady = new CopyOnWriteArrayList<>();
     @Nullable
     private PluginCall pendingPurchase;
+    private final AtomicBoolean purchaseSettled = new AtomicBoolean(true);
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
@@ -77,6 +78,16 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
             }
         }
         super.handleOnDestroy();
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        main.postDelayed(() -> {
+            PluginCall call = pendingPurchase;
+            if (call == null || purchaseSettled.get() || billingClient == null || !billingClient.isReady()) return;
+            queryOwned(call, true);
+        }, 700);
     }
 
     @PluginMethod
@@ -127,7 +138,19 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
             return;
         }
         call.setKeepAlive(true);
-        runWhenReady(call, () -> queryDetails(call, details -> {
+        runWhenReady(call, () -> queryOwnedThen(call, owned -> {
+            if (owned) {
+                purchaseSettled.set(false);
+                pendingPurchase = call;
+                finishPurchase(call, true, false);
+                return;
+            }
+            launchPurchase(call);
+        }));
+    }
+
+    private void launchPurchase(PluginCall call) {
+        queryDetails(call, details -> {
             if (details == null) {
                 reject(call, "PRODUCT_UNAVAILABLE", "인앱 상품을 찾을 수 없습니다. Play Console 상품 ID를 확인하세요.");
                 return;
@@ -147,15 +170,24 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
             BillingFlowParams flow = BillingFlowParams.newBuilder()
                     .setProductDetailsParamsList(List.of(pd.build()))
                     .build();
+            purchaseSettled.set(false);
             pendingPurchase = call;
             main.post(() -> {
-                BillingResult launched = billingClient.launchBillingFlow(activity, flow);
-                if (launched.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-                    pendingPurchase = null;
-                    reject(call, "LAUNCH_FAILED", launched.getDebugMessage());
+                try {
+                    BillingResult launched = billingClient.launchBillingFlow(activity, flow);
+                    int code = launched.getResponseCode();
+                    if (code == BillingClient.BillingResponseCode.OK) return;
+                    if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+                        queryOwned(call, true);
+                        return;
+                    }
+                    String debug = launched.getDebugMessage();
+                    reject(call, "LAUNCH_FAILED", debug == null || debug.isBlank() ? "결제 화면을 열지 못했습니다." : debug);
+                } catch (Throwable t) {
+                    reject(call, "LAUNCH_FAILED", t.getMessage() == null ? "결제 화면을 열지 못했습니다." : t.getMessage());
                 }
             });
-        }));
+        });
     }
 
     @Override
@@ -163,37 +195,20 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
         PluginCall call = pendingPurchase;
         int code = billingResult.getResponseCode();
         if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
-            pendingPurchase = null;
-            if (call != null) {
-                JSObject out = new JSObject();
-                out.put("unlocked", false);
-                out.put("canceled", true);
-                call.resolve(out);
-            }
+            finishPurchase(call, false, true);
             return;
         }
         if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-            pendingPurchase = null;
-            if (call != null) {
-                queryOwned(call, true);
-            }
+            if (call != null) queryOwned(call, true);
             return;
         }
         if (code != BillingClient.BillingResponseCode.OK || purchases == null) {
-            pendingPurchase = null;
-            if (call != null) {
-                reject(call, "PURCHASE_FAILED", billingResult.getDebugMessage());
-            }
+            String debug = billingResult.getDebugMessage();
+            reject(call, "PURCHASE_FAILED", debug == null || debug.isBlank() ? "결제가 완료되지 않았습니다." : debug);
             return;
         }
         acknowledgeAll(purchases);
-        boolean unlocked = ownsUnlock(purchases);
-        pendingPurchase = null;
-        if (call != null) {
-            JSObject out = new JSObject();
-            out.put("unlocked", unlocked);
-            call.resolve(out);
-        }
+        finishPurchase(call, ownsUnlock(purchases), false);
     }
 
     private void connect(@Nullable Runnable then) {
@@ -282,6 +297,26 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
         });
     }
 
+    private interface OwnedCb {
+        void accept(boolean owned);
+    }
+
+    private void queryOwnedThen(PluginCall call, OwnedCb cb) {
+        billingClient.queryPurchasesAsync(
+                QueryPurchasesParams.newBuilder()
+                        .setProductType(BillingClient.ProductType.INAPP)
+                        .build(),
+                (result, purchases) -> main.post(() -> {
+                    if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                        reject(call, "QUERY_FAILED", result.getDebugMessage());
+                        return;
+                    }
+                    List<Purchase> list = purchases != null ? purchases : List.of();
+                    if (ownsUnlock(list)) acknowledgeAll(list);
+                    cb.accept(ownsUnlock(list));
+                }));
+    }
+
     private void queryOwned(PluginCall call, boolean acknowledge) {
         billingClient.queryPurchasesAsync(
                 QueryPurchasesParams.newBuilder()
@@ -294,10 +329,35 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
                     }
                     List<Purchase> list = purchases != null ? purchases : List.of();
                     if (acknowledge) acknowledgeAll(list);
+                    boolean unlocked = ownsUnlock(list);
+                    if (call == pendingPurchase) {
+                        finishPurchase(call, unlocked, false);
+                        return;
+                    }
                     JSObject out = new JSObject();
-                    out.put("unlocked", ownsUnlock(list));
-                    call.resolve(out);
+                    out.put("unlocked", unlocked);
+                    resolve(call, out);
                 });
+    }
+
+    private void finishPurchase(@Nullable PluginCall call, boolean unlocked, boolean canceled) {
+        if (call == null || !purchaseSettled.compareAndSet(false, true)) return;
+        pendingPurchase = null;
+        JSObject out = new JSObject();
+        out.put("unlocked", unlocked);
+        if (canceled) out.put("canceled", true);
+        resolve(call, out);
+    }
+
+    private void resolve(@Nullable PluginCall call, JSObject out) {
+        if (call == null) return;
+        main.post(() -> {
+            try {
+                call.resolve(out);
+            } catch (Exception ignored) {
+                /* 이미 끝난 호출 */
+            }
+        });
     }
 
     private void acknowledgeAll(List<Purchase> purchases) {
@@ -336,7 +396,19 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
         return details.getOneTimePurchaseOfferDetails();
     }
 
-    private static void reject(PluginCall call, String code, String message) {
-        call.reject(message == null || message.isBlank() ? code : message, code);
+    private void reject(@Nullable PluginCall call, String code, String message) {
+        if (call == null) return;
+        if (call == pendingPurchase) {
+            purchaseSettled.set(true);
+            pendingPurchase = null;
+        }
+        String text = message == null || message.isBlank() ? code : message;
+        main.post(() -> {
+            try {
+                call.reject(text, code);
+            } catch (Exception ignored) {
+                /* 이미 끝난 호출 */
+            }
+        });
     }
 }
