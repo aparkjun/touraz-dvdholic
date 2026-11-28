@@ -4,8 +4,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { setUserLanguage } from '@/lib/i18n';
-import { Globe, Crown, LogOut } from 'lucide-react';
+import { ChevronLeft, Globe, Crown, LogOut } from 'lucide-react';
 import DashboardWeatherNavGlyph from '@/components/DashboardWeatherNavGlyph';
+import { navigateBack } from '@/lib/navigateBack';
 
 export default function NavBar() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -52,6 +53,8 @@ export default function NavBar() {
   // (LanguageToggle 은 setUserLanguage → i18n.changeLanguage 를 호출 →
   //  useTranslation 을 쓰는 모든 페이지/컴포넌트가 즉시 재렌더링된다.)
   const isLandingPage = pathname === '/';
+  /** 아이폰 앱에는 시스템 뒤로가기 버튼이 없다. 홈이 아닌 화면 상단 왼쪽에 하나만 둔다. */
+  const showBack = !!pathname && pathname !== '/' && pathname !== '/dashboard' && pathname !== '/mypage';
   /** 메인·로그인·회원가입·관리자·구석구석 — 순백 네비(다크 바디 위에서 동일 이슈 방지) */
   const useSolidWhiteNav =
     isLandingPage ||
@@ -75,8 +78,9 @@ export default function NavBar() {
   return (
     <nav className={navClass}>
       <div className={`app-nav-inner${isDashboardRoute ? ' app-nav-inner--dashboard' : ''}`}>
-        {(isLandingPage || showNavLogout) && (
+        {(isLandingPage || showNavLogout || showBack) && (
           <div className="app-nav-leftmost">
+            {showBack && <NavBackButton />}
             {showNavLogout && <NavLogoutButton onLogout={handleLogout} />}
             {isLandingPage && <LanguageToggle />}
           </div>
@@ -129,6 +133,23 @@ function BrandLink({ isDashboard, isLoggedIn }) {
       <span className="app-brand-text">Holic</span>
       <img src="/snake-icon2.gif" alt="Snake Icon" className="app-brand-snake" />
     </Link>
+  );
+}
+
+function NavBackButton() {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const label = t('common.back', '뒤로');
+  return (
+    <button
+      type="button"
+      className="app-nav-back"
+      onClick={() => navigateBack(router, '/dashboard')}
+      aria-label={label}
+      title={label}
+    >
+      <ChevronLeft size={22} strokeWidth={2.5} />
+    </button>
   );
 }
 

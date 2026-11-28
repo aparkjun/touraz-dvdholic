@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import Capacitor
 
 @UIApplicationMain
@@ -26,7 +27,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
+        if let root = window?.rootViewController {
+            enableWebViewBackSwipe(in: root.view)
+        }
+    }
+
+    /// 아이폰에는 화면 속 뒤로가기 버튼이 없다. 왼쪽 끝에서 오른쪽으로 밀면 이전 화면으로 돌아가게 한다.
+    private func enableWebViewBackSwipe(in view: UIView) {
+        if let webView = view as? WKWebView {
+            webView.allowsBackForwardNavigationGestures = true
+        }
+        for child in view.subviews {
+            enableWebViewBackSwipe(in: child)
+        }
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
