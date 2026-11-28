@@ -456,7 +456,8 @@ body.app-theme-travel {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-.app-nav.app-nav--landing-light .app-brand-snake {
+.app-nav.app-nav--landing-light .app-brand-snake,
+.app-theme-travel .app-nav .app-brand-snake {
   mix-blend-mode: normal;
 }
 .app-nav.app-nav--landing-light .app-chip-secondary {
@@ -1064,7 +1065,7 @@ body.app-theme-travel-cinema .app-nav-logout:hover {
 .app-brand-film, .app-brand-dvd, .app-brand-snake { height: 28px; width: auto; object-fit: contain; flex-shrink: 0; }
 .app-brand-film { filter: drop-shadow(0 0 8px rgba(236, 72, 153, 0.5)); }
 .app-brand-dvd { height: 30px; filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.5)); }
-.app-brand-snake { mix-blend-mode: normal; }
+.app-brand-snake { mix-blend-mode: multiply; }
 
 .app-brand-radar { color: #10b981; filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.6)); animation: radar-pulse 2.5s ease-in-out infinite; flex-shrink: 0; }
 @keyframes radar-pulse {
