@@ -67,11 +67,11 @@ final class OneStoreUnlockBilling implements PurchasesUpdatedListener {
     }
 
     void isUnlocked(PluginCall call) {
-        runWhenReady(call, false, () -> queryOwned(call, false));
+        runWhenReady(call, false, () -> queryOwned(call, false), 12000);
     }
 
     void restore(PluginCall call) {
-        runWhenReady(call, true, () -> queryOwned(call, true));
+        runWhenReady(call, true, () -> queryOwned(call, true), 20000);
     }
 
     void getProduct(PluginCall call) {
@@ -193,7 +193,20 @@ final class OneStoreUnlockBilling implements PurchasesUpdatedListener {
     }
 
     private void runWhenReady(PluginCall call, boolean promptLogin, Runnable action) {
+        runWhenReady(call, promptLogin, action, 0);
+    }
+
+    private void runWhenReady(PluginCall call, boolean promptLogin, Runnable action, long timeoutMs) {
+        AtomicBoolean settled = new AtomicBoolean(false);
+        Runnable timeoutTask = () -> {
+            if (settled.compareAndSet(false, true)) {
+                reject(call, "BILLING_TIMEOUT", "스토어 응답이 없어요. 잠시 후 다시 시도해 주세요.");
+            }
+        };
+        if (timeoutMs > 0) main.postDelayed(timeoutTask, timeoutMs);
         connect(() -> {
+            if (timeoutMs > 0) main.removeCallbacks(timeoutTask);
+            if (!settled.compareAndSet(false, true)) return;
             if (client == null || !client.isReady()) {
                 if (promptLogin) {
                     reject(call, "BILLING_UNAVAILABLE", "원스토어 결제를 사용할 수 없습니다. 원스토어 앱 로그인과 업데이트를 확인해 주세요.");

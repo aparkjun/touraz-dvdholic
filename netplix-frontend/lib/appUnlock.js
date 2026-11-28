@@ -61,7 +61,12 @@ export async function queryUnlocked() {
 }
 
 export async function restoreUnlock() {
-  const res = await AppUnlock.restore();
+  const res = await Promise.race([
+    AppUnlock.restore(),
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error("스토어 응답이 없어요. 잠시 후 다시 시도해 주세요.")), 20000);
+    }),
+  ]);
   return !!res?.unlocked;
 }
 

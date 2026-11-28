@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import axios from "@/lib/axiosConfig";
+import { getApiBaseUrl } from "@/lib/apiConfig";
 
 const ADMIN_FETCH_TIMEOUT_MS = 15000;
 
@@ -26,6 +27,62 @@ function isTimeoutError(e) {
   if (e.code === "ECONNABORTED") return true;
   if (typeof e.message === "string" && e.message.toLowerCase().includes("timeout")) return true;
   return false;
+}
+
+function coerceJson(value) {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (!trimmed) return value;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return value;
+  }
+}
+
+function adminTokenFrom(payload) {
+  const body = coerceJson(payload);
+  if (!body || typeof body !== "object") return null;
+  if (body.success && body.data && typeof body.data.token === "string") return body.data.token;
+  if (typeof body.token === "string") return body.token;
+  return null;
+}
+
+/**
+ * 앱 WebView 의 axios 는 CapacitorHttp 가 응답을 "[object Object]" 로 만들어
+ * JSON 파싱이 실패하고, 로그인이 되어도 "로그인에 실패했습니다" 가 뜬다.
+ * 네이티브에서는 플러그인으로 JSON 을 한 번만 보내고 파싱된 객체를 그대로 읽는다.
+ */
+async function postAdminLogin(body) {
+  const { Capacitor, CapacitorHttp } = await import("@capacitor/core");
+  if (Capacitor?.isNativePlatform?.()) {
+    const base = getApiBaseUrl();
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const res = await CapacitorHttp.post({
+      url: `${base || origin}/api/v1/admin/login`,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      data: body,
+      responseType: "json",
+      connectTimeout: 20000,
+      readTimeout: 20000,
+    });
+    const payload = coerceJson(res?.data);
+    if ((res?.status || 0) >= 400) {
+      const error = new Error(payload?.message || "");
+      error.response = { data: payload, status: res.status };
+      throw error;
+    }
+    return payload;
+  }
+  const res = await axios.post("/api/v1/admin/login", body, {
+    timeout: 20000,
+    headers: { "Content-Type": "application/json" },
+    transformResponse: [(data) => coerceJson(data)],
+  });
+  return res.data;
 }
 
 function LoadingIndicator({ label, hint }) {
@@ -132,18 +189,19 @@ function LoginForm({ onLogin, notice }) {
     }
     setLoading(true);
     try {
-      const res = await axios.post("/api/v1/admin/login", {
+      const payload = await postAdminLogin({
         adminId: adminId.trim(),
         password,
-      }, { timeout: 20000 });
-      if (res.data?.success && res.data?.data?.token) {
-        localStorage.setItem("adminToken", res.data.data.token);
+      });
+      const token = adminTokenFrom(payload);
+      if (token) {
+        localStorage.setItem("adminToken", token);
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("admin-token-stored"));
         }
         onLogin();
       } else {
-        setError(t("admin.loginFailed"));
+        setError(payload?.message || t("admin.loginFailed"));
       }
     } catch (err) {
       const msg = isTimeoutError(err)

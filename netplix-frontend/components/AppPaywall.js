@@ -23,7 +23,12 @@ export default function AppPaywall() {
   const [price, setPrice] = useState(UNLOCK_PRICE_LABEL);
   const [error, setError] = useState('');
 
-  const isAuthRoute = pathname === '/login' || pathname === '/signup' || pathname.startsWith('/login/');
+  const isAuthRoute =
+    pathname === '/login' ||
+    pathname === '/signup' ||
+    pathname.startsWith('/login/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/');
 
   const refresh = useCallback(async () => {
     if (isAuthRoute) {

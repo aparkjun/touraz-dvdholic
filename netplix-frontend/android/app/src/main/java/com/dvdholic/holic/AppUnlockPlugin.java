@@ -85,7 +85,7 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
             oneStore.isUnlocked(call);
             return;
         }
-        runWhenReady(call, () -> queryOwned(call, false));
+        runWhenReady(call, () -> queryOwned(call, false), 12000);
     }
 
     @PluginMethod
@@ -94,7 +94,7 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
             oneStore.restore(call);
             return;
         }
-        runWhenReady(call, () -> queryOwned(call, true));
+        runWhenReady(call, () -> queryOwned(call, true), 20000);
     }
 
     @PluginMethod
@@ -227,7 +227,20 @@ public class AppUnlockPlugin extends Plugin implements PurchasesUpdatedListener 
     }
 
     private void runWhenReady(PluginCall call, Runnable action) {
+        runWhenReady(call, action, 0);
+    }
+
+    private void runWhenReady(PluginCall call, Runnable action, long timeoutMs) {
+        AtomicBoolean settled = new AtomicBoolean(false);
+        Runnable timeoutTask = () -> {
+            if (settled.compareAndSet(false, true)) {
+                reject(call, "BILLING_TIMEOUT", "스토어 응답이 없어요. 잠시 후 다시 시도해 주세요.");
+            }
+        };
+        if (timeoutMs > 0) main.postDelayed(timeoutTask, timeoutMs);
         connect(() -> {
+            if (timeoutMs > 0) main.removeCallbacks(timeoutTask);
+            if (!settled.compareAndSet(false, true)) return;
             if (!billingClient.isReady()) {
                 reject(call, "BILLING_UNAVAILABLE", "Google Play 결제를 사용할 수 없습니다.");
                 return;
