@@ -407,25 +407,34 @@ const cssBlock = `
   gap: 8px;
 }
 .pgp-chip {
-  background: #d4ff9e;
-  border: 1px solid #8ef06a;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.2) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.1) 100%),
+    #d4ff9e;
+  border: 1px solid rgba(255, 255, 255, 0.82);
   color: #166534;
   font-size: 0.82rem;
   padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(110, 180, 50, 0.22);
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 .pgp-chip:hover {
-  background: #e9ffc4;
-  border-color: #a3f57a;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.28) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.14) 100%),
+    #e4ffb8;
+  border-color: rgba(255, 255, 255, 0.92);
   color: #166534;
 }
 .pgp-chip-active {
-  background: #d4ff9e;
-  border-color: #8ef06a;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.2) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.1) 100%),
+    #d4ff9e;
+  border-color: rgba(255, 255, 255, 0.82);
   color: #166534;
-  box-shadow: inset 0 0 0 2px rgba(248, 113, 113, 0.85);
+  box-shadow:
+    inset 0 0 0 2px rgba(248, 113, 113, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .pgp-main {
