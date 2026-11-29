@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, X, MapPin, MoreHorizontal } from 'lucide-react';
+import { Camera, X, MapPin } from 'lucide-react';
 import axios from '@/lib/axiosConfig';
 import { useTranslation } from 'react-i18next';
 import useBackButtonClose from '@/lib/useBackButtonClose';
@@ -24,8 +24,6 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(null);
-  const [infoId, setInfoId] = useState(null);
-  const [fullInfo, setFullInfo] = useState(false);
   const isScreen = layout === 'screen';
 
   // 가로 스트립 윈도잉: 처음 일부만 그리고, 끝까지 스크롤하면 더 그린다.
@@ -328,8 +326,7 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
           object-fit: contain;
           cursor: default;
         }
-        .pgs-full-close,
-        .pgs-full-more {
+        .pgs-full-close {
           position: absolute;
           top: max(12px, env(safe-area-inset-top, 0px));
           z-index: 2;
@@ -348,14 +345,6 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
         .pgs-full-close {
           right: max(12px, env(safe-area-inset-right, 0px));
         }
-        .pgs-full-more {
-          right: calc(max(12px, env(safe-area-inset-right, 0px)) + 56px);
-        }
-        .pgs-full-more.is-on {
-          background: rgba(255,255,255,0.94);
-          color: #111;
-          border-color: rgba(255,255,255,0.94);
-        }
         .pgs-screen-index {
           display: flex;
           align-items: center;
@@ -371,28 +360,6 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
           width: 32px;
           height: 1px;
           background: rgba(251,191,36,0.5);
-        }
-        .pgs-screen-more {
-          position: absolute;
-          top: 12px;
-          right: 12px;
-          z-index: 4;
-          width: 40px;
-          height: 40px;
-          border-radius: 20px;
-          border: 1px solid rgba(255,255,255,0.28);
-          background: rgba(10,10,15,0.72);
-          color: #fff;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          backdrop-filter: blur(10px);
-        }
-        .pgs-screen-more.is-on {
-          background: rgba(255,255,255,0.94);
-          color: #111;
-          border-color: rgba(255,255,255,0.94);
         }
         .pgs-screen-info {
           position: fixed;
@@ -482,7 +449,6 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
           : isScreen
           ? photos.slice(0, visibleCount).map((p, idx) => {
               const slideId = p.contentId || idx;
-              const infoOpen = infoId === slideId;
               return (
               <article key={slideId} className="pgs-screen-slide">
                 <div className="pgs-screen-mat">
@@ -490,10 +456,7 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
                     type="button"
                     className="pgs-screen-open"
                     aria-label={`${p.title || '관광 사진'} 전체 화면`}
-                    onClick={() => {
-                      setFullInfo(false);
-                      setActivePhoto(p);
-                    }}
+                    onClick={() => setActivePhoto(p)}
                   >
                     <FastImg
                       src={p.imageUrl || p.thumbnailUrl}
@@ -505,40 +468,12 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
                       onDragStart={(e) => e.preventDefault()}
                     />
                   </button>
-                  <button
-                    type="button"
-                    className={`pgs-screen-more${infoOpen ? ' is-on' : ''}`}
-                    aria-label={infoOpen ? '설명 닫기' : '설명'}
-                    aria-pressed={infoOpen}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setInfoId((cur) => (cur === slideId ? null : slideId));
-                    }}
-                  >
-                    <MoreHorizontal size={20} />
-                  </button>
                 </div>
                 <p className="pgs-screen-index" aria-hidden="true">
                   <span>{String(idx + 1).padStart(2, '0')}</span>
                   <span className="pgs-screen-rule" />
                   <span>{String(photos.length).padStart(2, '0')}</span>
                 </p>
-                <AnimatePresence>
-                  {infoOpen && (
-                    <motion.div
-                      key="info"
-                      className="pgs-screen-info"
-                      initial={{ opacity: 0, y: 18 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 18 }}
-                      transition={{ duration: 0.2, ease: 'easeOut' }}
-                    >
-                      <div className="pgs-screen-caption">
-                        <PhotoInfo photo={p} />
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </article>
               );
             })
@@ -640,18 +575,6 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
             />
             <button
               type="button"
-              className={`pgs-full-more${fullInfo ? ' is-on' : ''}`}
-              aria-label={fullInfo ? '설명 닫기' : '설명'}
-              aria-pressed={fullInfo}
-              onClick={(e) => {
-                e.stopPropagation();
-                setFullInfo((open) => !open);
-              }}
-            >
-              <MoreHorizontal size={20} />
-            </button>
-            <button
-              type="button"
               className="pgs-full-close"
               aria-label="닫기"
               onClick={(e) => {
@@ -661,23 +584,11 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
             >
               <X size={20} />
             </button>
-            <AnimatePresence>
-              {fullInfo && (
-                <motion.div
-                  key="full-info"
-                  className="pgs-screen-info"
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 18 }}
-                  transition={{ duration: 0.2, ease: 'easeOut' }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="pgs-screen-caption">
-                    <PhotoInfo photo={activePhoto} />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <div className="pgs-screen-info" onClick={(e) => e.stopPropagation()}>
+              <div className="pgs-screen-caption">
+                <PhotoInfo photo={activePhoto} />
+              </div>
+            </div>
           </motion.div>
         )}
         {activePhoto && !isScreen && (
