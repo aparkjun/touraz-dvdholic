@@ -219,7 +219,34 @@ function spawnNearbyBurst(el, label) {
   });
   document.body.appendChild(root);
   el.classList.add("cmp-nearby-btn-pop");
-  window.setTimeout(() => root.remove(), 520);
+  window.setTimeout(() => root.remove(), 950);
+}
+
+function CampingTitle({ text }) {
+  const chars = Array.from(text);
+  const letterCount = chars.filter((ch) => ch !== " ").length;
+  let spin = 0;
+  return (
+    <h1 className="cmp-title" aria-label={text} style={{ "--nletters": letterCount }}>
+      {chars.map((ch, i) => {
+        if (ch === " ") return <span key={i} className="cmp-title-gap"> </span>;
+        const n = spin;
+        spin += 1;
+        const p = letterCount <= 1 ? 0 : (n / (letterCount - 1)) * 100;
+        return (
+          <span key={i} className="cmp-title-ch" style={{ "--i": n }}>
+            <span className="cmp-title-tube">
+              <span className="cmp-title-glyph" style={{ "--p": `${p}%` }}>{ch}</span>
+            </span>
+            <span className="cmp-title-splash" aria-hidden="true" />
+            <span className="cmp-title-drop cmp-title-drop-a" aria-hidden="true" />
+            <span className="cmp-title-drop cmp-title-drop-b" aria-hidden="true" />
+            <span className="cmp-title-drop cmp-title-drop-c" aria-hidden="true" />
+          </span>
+        );
+      })}
+    </h1>
+  );
 }
 
 function sanitizeHomepageUrl(raw) {
@@ -557,7 +584,7 @@ function CampingInner() {
             <Tent size={14} />
             <span>Korea GoCamping</span>
           </div>
-          <h1 className="cmp-title">{t("camping.pageTitle")}</h1>
+          <CampingTitle text={t("camping.pageTitle")} />
           <p className="cmp-sub">{t("camping.pageSubtitle")}</p>
 
           <form className="cmp-search" onSubmit={onSubmit} role="search">
@@ -1055,16 +1082,117 @@ const cssBlock = `
   border-radius: 999px;
 }
 .cmp-title {
-  margin: 14px 0 6px;
-  font-size: clamp(22px, 4vw, 36px);
+  margin: 18px 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 7px;
+  font-size: clamp(22px, 4vw, 34px);
   font-weight: 900;
-  letter-spacing: -0.01em;
-  background: linear-gradient(90deg, #a7f3d0 0%, #fde68a 50%, #bae6fd 100%);
+  line-height: 1;
+}
+.cmp-title-ch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 10px;
+}
+.cmp-title-gap { width: 0.28em; }
+.cmp-title-tube {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.42em;
+  height: 1.5em;
+  padding: 0 0.12em;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.2) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.16) 100%),
+    #e7ffb8;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -3px 0 rgba(163, 230, 53, 0.22),
+    0 4px 0 rgba(217, 249, 157, 0.55);
+  transform-origin: 50% 60%;
+  animation: cmp-tube-spin 6.6s linear infinite;
+  animation-delay: calc(var(--i) * 0.82s);
+}
+.cmp-title-glyph {
+  background-image: linear-gradient(90deg, #a7f3d0 0%, #fde68a 50%, #bae6fd 100%);
+  background-repeat: no-repeat;
+  background-size: calc(var(--nletters) * 100%) 100%;
+  background-position: var(--p) 50%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  line-height: 1.15;
+}
+.cmp-title-splash,
+.cmp-title-drop { pointer-events: none; }
+.cmp-title-splash {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 2em;
+  height: 0.62em;
+  border-radius: 40% 40% 46% 46%;
+  background: linear-gradient(180deg, rgba(224, 242, 254, 0.2), rgba(56, 189, 248, 0.92));
+  opacity: 0;
+  animation: cmp-water-over 6.6s linear infinite;
+  animation-delay: calc(var(--i) * 0.82s);
+}
+.cmp-title-drop {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffffff, #bae6fd 42%, #38bdf8);
+  opacity: 0;
+  animation-duration: 6.6s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-delay: calc(var(--i) * 0.82s);
+}
+.cmp-title-drop-a { animation-name: cmp-drop-a; }
+.cmp-title-drop-b { animation-name: cmp-drop-b; }
+.cmp-title-drop-c { animation-name: cmp-drop-c; }
+@keyframes cmp-tube-spin {
+  0% { transform: rotate(0deg) scale(1, 1); }
+  2% { transform: rotate(-22deg) scale(1.1, 0.88); }
+  7% { transform: rotate(200deg) scale(0.94, 1.08); }
+  13% { transform: rotate(360deg) scale(1, 1); }
+  100% { transform: rotate(360deg) scale(1, 1); }
+}
+@keyframes cmp-water-over {
+  0%, 2% { opacity: 0; transform: translateX(-50%) scale(0.4, 0.35); }
+  5% { opacity: 1; transform: translateX(-50%) scale(1.2, 1.05); }
+  9% { opacity: 1; transform: translateX(-50%) translateY(7px) scale(1.65, 0.72); }
+  14% { opacity: 0; transform: translateX(-50%) translateY(14px) scale(1.9, 0.3); }
+  100% { opacity: 0; }
+}
+@keyframes cmp-drop-a {
+  0%, 3% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  7% { opacity: 1; transform: translate(-20px, -24px) scale(1); }
+  13% { opacity: 0; transform: translate(-28px, 10px) scale(0.45); }
+  100% { opacity: 0; }
+}
+@keyframes cmp-drop-b {
+  0%, 3% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  7% { opacity: 1; transform: translate(4px, -30px) scale(1.05); }
+  13% { opacity: 0; transform: translate(6px, 12px) scale(0.4); }
+  100% { opacity: 0; }
+}
+@keyframes cmp-drop-c {
+  0%, 3% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  7% { opacity: 1; transform: translate(22px, -18px) scale(1); }
+  13% { opacity: 0; transform: translate(30px, 12px) scale(0.45); }
+  100% { opacity: 0; }
 }
 .cmp-sub {
   margin: 0 0 16px;
@@ -1136,7 +1264,7 @@ const cssBlock = `
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 .cmp-nearby-btn:disabled { cursor: wait; opacity: 0.85; }
-.cmp-nearby-btn-pop { animation: cmp-nearby-pop 0.4s cubic-bezier(0.2, 0.85, 0.25, 1); }
+.cmp-nearby-btn-pop { animation: cmp-nearby-pop 0.8s cubic-bezier(0.2, 0.85, 0.25, 1); }
 .cmp-nearby-btn-pop:disabled { opacity: 1; }
 @keyframes cmp-nearby-pop {
   0% { transform: scale(1) rotate(0deg); }
@@ -1163,12 +1291,12 @@ const cssBlock = `
     linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.2) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.12) 100%),
     #ffe56a;
   border: 1px solid rgba(255, 255, 255, 0.86);
-  animation: cmp-burst-pill 0.4s cubic-bezier(0.12, 0.8, 0.2, 1) forwards;
+  animation: cmp-burst-pill 0.8s cubic-bezier(0.12, 0.8, 0.2, 1) forwards;
 }
 .cmp-burst-ring {
   inset: -3px;
   border: 3px solid rgba(255, 248, 196, 0.95);
-  animation: cmp-burst-ring 0.36s ease-out forwards;
+  animation: cmp-burst-ring 0.8s ease-out forwards;
 }
 .cmp-burst-face {
   position: relative;
@@ -1180,10 +1308,10 @@ const cssBlock = `
   font-weight: 800;
   font-size: 0.9rem;
 }
-.cmp-burst-icon { animation: cmp-burst-icon 0.34s ease-out forwards; }
+.cmp-burst-icon { animation: cmp-burst-icon 0.8s ease-out forwards; }
 .cmp-burst-ch {
   display: inline-block;
-  animation: cmp-burst-ch 0.42s cubic-bezier(0.1, 0.75, 0.2, 1) forwards;
+  animation: cmp-burst-ch 0.8s cubic-bezier(0.1, 0.75, 0.2, 1) forwards;
 }
 .cmp-burst-bit {
   position: absolute;
@@ -1195,7 +1323,7 @@ const cssBlock = `
   border-radius: 2px;
   background: #fff6c2;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
-  animation: cmp-burst-bit 0.34s ease-out forwards;
+  animation: cmp-burst-bit 0.8s ease-out forwards;
 }
 @keyframes cmp-burst-pill {
   0% { transform: scale(1); opacity: 1; filter: brightness(1); }
@@ -1424,7 +1552,10 @@ const cssBlock = `
   .cmp-card-pop, .cmp-img img { transition: none; animation: none; }
   .cmp-card:hover .cmp-card-pop, .cmp-card:hover .cmp-img img { transform: none; animation: none; }
   .cmp-burst { display: none; }
-  .cmp-nearby-btn-pop { animation: none; }
+  .cmp-nearby-btn-pop,
+  .cmp-title-tube,
+  .cmp-title-splash,
+  .cmp-title-drop { animation: none; }
 }
 .cmp-sk-img, .cmp-sk-line {
   background: linear-gradient(90deg, #202320 0%, #2c302d 50%, #202320 100%);
