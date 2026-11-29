@@ -514,6 +514,7 @@
     "locationUnavailable": "无法确认位置。请允许浏览器位置权限或检查网络。",
     "noNearbyRadius": "半径{{radius}}km内没有露营地。",
     "nearbyFetchFailed": "查询附近露营地失败。",
+    "nearbyCity": "最近的市 · {{city}}",
     "exit": "退出附近模式",
     "list": "列表",
     "map": "地图",

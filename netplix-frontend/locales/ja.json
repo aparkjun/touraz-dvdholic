@@ -514,6 +514,7 @@
     "locationUnavailable": "位置を確認できません。ブラウザの位置情報の許可を有効にするか、ネットワークをご確認ください。",
     "noNearbyRadius": "半径 {{radius}}km 以内にキャンプ場がありません。",
     "nearbyFetchFailed": "近くのキャンプ場の取得に失敗しました。",
+    "nearbyCity": "いちばん近い市・郡 · {{city}}",
     "exit": "近くモードを終了",
     "list": "リスト",
     "map": "地図",

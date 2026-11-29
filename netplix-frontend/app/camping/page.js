@@ -6,7 +6,7 @@
  * 데이터 소스:
  *  - GET /api/v1/camping?limit=0              (전국 전체, basedList)
  *  - GET /api/v1/camping/nearby 는 반경이 30km 로 잘린다.
- *    "내 주변 야영장 찾기" 는 전국 목록을 거리순으로 정렬해 가장 가까운 곳부터 보여 준다.
+ *    "내 주변 야영장 찾기" 는 가장 가까운 야영장이 속한 시(광역시는 시 전체, 도는 시·군)만 가까운 순으로 보여 준다.
  *  - GET /api/v1/camping/search?q=<keyword>   (searchList)
  *
  * UI 구성:
@@ -106,6 +106,40 @@ function rankCampsitesByDistance(sites, lat, lon) {
       if (b.distanceKm == null) return -1;
       return a.distanceKm - b.distanceKm;
     });
+}
+
+function provinceKey(doNm) {
+  const name = doNm || "";
+  if (name.startsWith("강원")) return "강원";
+  if (name.startsWith("전북") || name.startsWith("전라북")) return "전북";
+  return name;
+}
+
+/** 특별시·광역시·세종은 시 전체. 전남광주 안의 구도 광주 시. 도는 시·군. */
+function cityUnitOf(site) {
+  const doNm = (site?.doNm || "").trim();
+  const sigunguNm = (site?.sigunguNm || "").trim();
+  if (!doNm && !sigunguNm) return null;
+  const mergedJeonnam = doNm.includes("전남") || doNm.includes("광주통합");
+  const metro = !mergedJeonnam && /(특별시|광역시|특별자치시)$/.test(doNm);
+  if (metro) return { key: `metro:${doNm}`, label: doNm };
+  if (mergedJeonnam && sigunguNm.endsWith("구")) {
+    return { key: "metro:광주", label: "광주광역시" };
+  }
+  if (!sigunguNm) return { key: `metro:${doNm}`, label: doNm };
+  return {
+    key: `local:${provinceKey(doNm)}:${sigunguNm}`,
+    label: [doNm, sigunguNm].filter(Boolean).join(" "),
+  };
+}
+
+/** 가장 가까운 야영장의 시·군만 남긴다. */
+function nearestCityCampsites(ranked) {
+  const nearest = ranked.find((site) => site.distanceKm != null && cityUnitOf(site));
+  const city = nearest ? cityUnitOf(nearest) : null;
+  if (!city) return { sites: ranked, label: "" };
+  const sites = ranked.filter((site) => cityUnitOf(site)?.key === city.key);
+  return { sites, label: city.label };
 }
 
 /**
@@ -332,6 +366,7 @@ function CampingInner() {
   const [userPos, setUserPos] = useState(null);
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState("");
+  const [nearbyCity, setNearbyCity] = useState("");
   const [locSource, setLocSource] = useState("");
 
   // 무한스크롤
@@ -465,17 +500,20 @@ function CampingInner() {
   const fetchNearby = useCallback(async (lat, lon) => {
     setNearbyLoading(true);
     setNearbyError("");
+    setNearbyCity("");
     try {
       const res = await axios.get(`/api/v1/camping`, { params: { limit: 0 } });
       const data = Array.isArray(res?.data?.data) ? res.data.data : [];
       const ranked = rankCampsitesByDistance(data, lat, lon);
-      setSites(ranked);
-      setVisibleCount(Math.min(PAGE_SIZE, ranked.length));
+      const { sites: nearestCity, label } = nearestCityCampsites(ranked);
+      setNearbyCity(label);
+      setSites(nearestCity);
+      setVisibleCount(Math.min(PAGE_SIZE, nearestCity.length));
       writeListCache({
         keyword: "",
         nearbyMode: true,
-        sites: ranked,
-        visibleCount: Math.min(PAGE_SIZE, ranked.length),
+        sites: nearestCity,
+        visibleCount: Math.min(PAGE_SIZE, nearestCity.length),
         scrollY: 0,
       });
     } catch (e) {
@@ -547,6 +585,7 @@ function CampingInner() {
     setNearbyMode(false);
     setUserPos(null);
     setNearbyError("");
+    setNearbyCity("");
     setLocSource("");
     router.replace(`/camping`);
     setKeyword("");
@@ -662,6 +701,9 @@ function CampingInner() {
               <Navigation size={14} />
               <span>{t("camping.myLocationSearch")}</span>
               {locSource && <span className="cmp-nearby-src">({locSource})</span>}
+              {nearbyCity && (
+                <span className="cmp-nearby-src">{t("camping.nearbyCity", { city: nearbyCity })}</span>
+              )}
             </div>
             <button type="button" onClick={exitNearby} className="cmp-nearby-close" aria-label={t("camping.exit")}>
               <X size={16} />

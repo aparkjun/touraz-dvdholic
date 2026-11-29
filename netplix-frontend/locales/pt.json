@@ -514,6 +514,7 @@
     "locationUnavailable": "Não foi possível detectar sua localização. Permita o acesso ou confira a rede.",
     "noNearbyRadius": "Nenhum camping em até {{radius}} km.",
     "nearbyFetchFailed": "Não foi possível buscar campings por perto.",
+    "nearbyCity": "Cidade mais próxima · {{city}}",
     "exit": "Sair do modo perto de mim",
     "list": "Lista",
     "map": "Mapa",
