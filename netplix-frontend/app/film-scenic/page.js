@@ -11,9 +11,7 @@ import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
   Clapperboard,
-  Film,
   MapPin,
-  Sparkles,
   Disc3,
   Compass,
   Camera,
@@ -124,43 +122,6 @@ export default function FilmScenicPage() {
             )}
           </p>
         </motion.header>
-
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.08, duration: 0.45 }}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 12,
-            marginBottom: 28,
-          }}
-        >
-          {[
-            { k: 'filmScenic.pill1', icon: Film },
-            { k: 'filmScenic.pill2', icon: Sparkles },
-            { k: 'filmScenic.pill3', icon: Camera },
-          ].map(({ k, icon: Icon }, i) => (
-            <div
-              key={k}
-              style={{
-                padding: '14px 16px',
-                borderRadius: 16,
-                background: 'linear-gradient(145deg, rgba(15,23,42,0.72), rgba(30,27,75,0.55))',
-                border: '1px solid rgba(148,163,184,0.2)',
-                fontSize: 13,
-                lineHeight: 1.55,
-                color: '#e2e8f0',
-                display: 'flex',
-                gap: 10,
-                alignItems: 'flex-start',
-              }}
-            >
-              <Icon size={20} strokeWidth={2} style={{ flexShrink: 0, color: '#fcd34d', marginTop: 2 }} aria-hidden />
-              <span>{t(k)}</span>
-            </div>
-          ))}
-        </motion.section>
 
         <motion.div
           initial={{ opacity: 0, y: 8 }}
