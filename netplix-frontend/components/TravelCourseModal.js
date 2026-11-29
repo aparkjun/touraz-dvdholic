@@ -70,6 +70,7 @@ export default function TravelCourseModal({
   regionIndices = [],
   score = 0,
   onClose,
+  showTourGallery = true,
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -619,14 +620,16 @@ export default function TravelCourseModal({
                     title={t('travelCourse.photoAwardTitle', { region: regionName })}
                   />
 
-                  <TourGallerySection
-                    keyword={regionName}
-                    title={`${regionName} · ${t('tourGallery.regionSection')}`}
-                    subtitle={t('tourGallery.poweredBy')}
-                    limit={0}
-                    infinite
-                    pageSize={24}
-                  />
+                  {showTourGallery && (
+                    <TourGallerySection
+                      keyword={regionName}
+                      title={`${regionName} · ${t('tourGallery.regionSection')}`}
+                      subtitle={t('tourGallery.poweredBy')}
+                      limit={0}
+                      infinite
+                      pageSize={24}
+                    />
+                  )}
 
                   <AccessibleSpotsStrip
                     areaCode={m.areaCode}

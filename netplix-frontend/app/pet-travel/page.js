@@ -58,6 +58,9 @@ const NATIONAL_AREA_CODES = AREA_CODES.filter((a) => a.code != null).map((a) => 
 const AREA_LABEL = Object.fromEntries(
   AREA_CODES.filter((a) => a.code != null).map((a) => [a.code, a.label])
 );
+/** 장이 너무 적어 동 칩이 의미 없는 지역. 충북·충남. */
+const DONG_GROUP_SKIP = new Set(['33', '34']);
+const groupPhotosByDong = (code) => !DONG_GROUP_SKIP.has(String(code));
 /** PETWALK 가로 스트립에 보여 줄 두루누비 코스 수 (백엔드 상한 300) */
 const PETWALK_TREK_LIMIT = 48;
 
@@ -703,6 +706,7 @@ export default function PetTravelPage() {
                   badgeLabel={t('petTravel.comboFilmBadge', 'Film×Trip')}
                   title={t('petTravel.cinemaComboTitle', '{{region}} 배경 영화 · 여행과 같이 보는 큐레이션', { region: areaLabelI18n(code) })}
                   limit={10}
+                  showTourGallery={false}
                 />
 
                 <div style={{ height: 14 }} />
@@ -722,6 +726,7 @@ export default function PetTravelPage() {
                   infinite
                   pageSize={24}
                   accent="#0d9488"
+                  groupByDong={groupPhotosByDong(code)}
                 />
 
                 <div style={{ height: 14 }} />
@@ -767,6 +772,7 @@ export default function PetTravelPage() {
               badgeLabel={t('petTravel.comboFilmBadge', 'Film×Trip')}
               title={t('petTravel.cinemaComboTitle', '{{region}} 배경 영화 · 여행과 같이 보는 큐레이션', { region: areaLabelI18n(selected) })}
               limit={10}
+              showTourGallery={false}
             />
 
             <div style={{ height: 14 }} />
@@ -786,6 +792,7 @@ export default function PetTravelPage() {
               infinite
               pageSize={24}
               accent="#0d9488"
+              groupByDong={groupPhotosByDong(selected)}
             />
 
             <div style={{ height: 14 }} />

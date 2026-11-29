@@ -44,6 +44,7 @@ export default function NearbyCineTripStrip({
   theme = 'dark',
   title,
   badgeLabel = 'CineWalk',
+  showTourGallery = true,
 }) {
   const { t } = useTranslation();
   const isLight = theme === 'light';
@@ -181,6 +182,7 @@ export default function NearbyCineTripStrip({
                   key={`${it?.movie?.movieName || 'item'}-${i}`}
                   item={it}
                   index={i}
+                  showTourGallery={showTourGallery}
                 />
               ))}
       </div>
@@ -189,7 +191,7 @@ export default function NearbyCineTripStrip({
   );
 }
 
-function MoviePosterCard({ item, index }) {
+function MoviePosterCard({ item, index, showTourGallery = true }) {
   const { t } = useTranslation();
   const movie = item?.movie || {};
   const mappings = item?.mappings || [];
@@ -328,6 +330,7 @@ function MoviePosterCard({ item, index }) {
             mappings={mappings}
             regionIndices={regionIndices}
             score={score}
+            showTourGallery={showTourGallery}
             onClose={() => setCourseOpen(false)}
           />
         )}
