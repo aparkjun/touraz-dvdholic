@@ -422,10 +422,10 @@ const cssBlock = `
   color: #166534;
 }
 .pgp-chip-active {
-  background: #b6f56a;
-  border-color: #5ee04a;
-  color: #14532d;
-  box-shadow: 0 4px 14px rgba(140, 230, 70, 0.45);
+  background: #d4ff9e;
+  border-color: #8ef06a;
+  color: #166534;
+  box-shadow: inset 0 0 0 2px rgba(248, 113, 113, 0.85);
 }
 
 .pgp-main {
