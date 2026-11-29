@@ -607,13 +607,47 @@ export default function TourGallerySection({
       else if (e.key === "ArrowRight") handleNext();
     };
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [selectedIndex, handleClose, handlePrev, handleNext]);
+
+  const lightboxOpen = selectedIndex !== null;
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const html = document.documentElement;
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPosition = body.style.position;
+    const prevBodyTop = body.style.top;
+    const prevBodyWidth = body.style.width;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.width = "100%";
+
+    const blockWheel = (e) => {
+      e.preventDefault();
+    };
+    const blockMiddle = (e) => {
+      if (e.button === 1) e.preventDefault();
+    };
+    window.addEventListener("wheel", blockWheel, { capture: true, passive: false });
+    window.addEventListener("mousedown", blockMiddle, true);
+    window.addEventListener("auxclick", blockMiddle, true);
+    return () => {
+      window.removeEventListener("wheel", blockWheel, { capture: true });
+      window.removeEventListener("mousedown", blockMiddle, true);
+      window.removeEventListener("auxclick", blockMiddle, true);
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.position = prevBodyPosition;
+      body.style.top = prevBodyTop;
+      body.style.width = prevBodyWidth;
+      window.scrollTo(0, scrollY);
+    };
+  }, [lightboxOpen]);
 
   const totalLabel = useMemo(() => {
     if (loading) return null;
@@ -1644,6 +1678,8 @@ const cssBlock = `
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overscroll-behavior: none;
+  touch-action: none;
 }
 .tg-lb-inner {
   position: relative;
