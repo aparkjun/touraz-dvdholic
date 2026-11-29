@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, X, MapPin } from 'lucide-react';
+import { Camera, X, MapPin, MoreHorizontal } from 'lucide-react';
 import axios from '@/lib/axiosConfig';
 import { useTranslation } from 'react-i18next';
 import useBackButtonClose from '@/lib/useBackButtonClose';
@@ -17,13 +17,15 @@ import FastImg from '@/components/FastImg';
  * 백엔드 엔드포인트: GET /api/v1/cine-trip/photos
  *   query: areaCode | lDongRegnCd | q | limit
  */
-export default function PhotoGalleryStrip({ areaCode = null, keyword = null, limit = 12, title = '수상작 포토스팟' }) {
+export default function PhotoGalleryStrip({ areaCode = null, keyword = null, limit = 12, title = '수상작 포토스팟', layout = 'rail' }) {
   const { i18n } = useTranslation();
   const isForeign = i18n.language && (i18n.language.startsWith('en') || i18n.language.startsWith('ja') || i18n.language.startsWith('zh') || i18n.language.startsWith('pt') || i18n.language.startsWith('ne'));
 
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(null);
+  const [infoId, setInfoId] = useState(null);
+  const isScreen = layout === 'screen';
 
   // 가로 스트립 윈도잉: 처음 일부만 그리고, 끝까지 스크롤하면 더 그린다.
   // (limit=0/대량 응답을 한 번에 DOM 에 올리면 WebView 렌더가 느려지는 것을 방지)
@@ -211,6 +213,17 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
     setVisibleCount(STRIP_WINDOW);
   }, [photos]);
 
+  useEffect(() => {
+    if (!isScreen) return undefined;
+    const onScroll = () => {
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 480) {
+        setVisibleCount((c) => (c < photos.length ? Math.min(c + STRIP_WINDOW, photos.length) : c));
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [isScreen, photos.length]);
+
   const handleRailScroll = (e) => {
     const el = e.currentTarget;
     if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 240) {
@@ -228,7 +241,7 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
   if (isForeign) return null;
 
   return (
-    <section style={{ marginTop: 32, marginBottom: 24 }}>
+    <section style={isScreen ? { margin: 0 } : { marginTop: 32, marginBottom: 24 }}>
       <style>{`
         .pgs-card img {
           transition: transform 0.18s ease-out;
@@ -240,7 +253,62 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
             transform: scale(1.18);
           }
         }
+        .pgs-screen {
+          background: #000;
+        }
+        .pgs-screen-slide {
+          position: relative;
+          height: 100dvh;
+          width: 100%;
+          scroll-snap-align: start;
+          background: #000;
+        }
+        .pgs-screen-slide img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+          background: #000;
+        }
+        .pgs-screen-more {
+          position: absolute;
+          top: calc(env(safe-area-inset-top, 0px) + 76px);
+          right: max(12px, env(safe-area-inset-right, 0px));
+          z-index: 4;
+          width: 44px;
+          height: 44px;
+          border-radius: 22px;
+          border: 1px solid rgba(255,255,255,0.28);
+          background: rgba(10,10,15,0.72);
+          color: #fff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          backdrop-filter: blur(10px);
+        }
+        .pgs-screen-more.is-on {
+          background: rgba(255,255,255,0.94);
+          color: #111;
+          border-color: rgba(255,255,255,0.94);
+        }
+        .pgs-screen-info {
+          position: fixed;
+          left: max(12px, env(safe-area-inset-left, 0px));
+          right: max(12px, env(safe-area-inset-right, 0px));
+          bottom: max(16px, env(safe-area-inset-bottom, 0px));
+          z-index: 3;
+          max-height: min(46dvh, 360px);
+          overflow: auto;
+          padding: 16px 16px 18px;
+          border-radius: 16px;
+          background: rgba(10,10,15,0.92);
+          border: 1px solid rgba(255,255,255,0.14);
+          color: #e2e8f0;
+          text-align: left;
+        }
       `}</style>
+      {!isScreen && (
       <div
         style={{
           display: 'flex',
@@ -255,8 +323,9 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
           {title}
         </h3>
       </div>
+      )}
 
-      {!loading && photos.length > 0 && (
+      {!isScreen && !loading && photos.length > 0 && (
         <div
           style={{
             textAlign: 'center',
@@ -274,9 +343,9 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
 
       <div
         ref={railRef}
-        className="js-drag-scroll"
+        className={isScreen ? 'pgs-screen' : 'js-drag-scroll'}
         onScroll={handleRailScroll}
-        style={{
+        style={isScreen ? undefined : {
           display: 'flex',
           gap: 12,
           overflowX: 'auto',
@@ -284,20 +353,64 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
         }}
       >
         {loading
-          ? Array.from({ length: 6 }).map((_, i) => (
+          ? Array.from({ length: isScreen ? 1 : 6 }).map((_, i) => (
               <div
                 key={i}
                 style={{
                   flex: '0 0 auto',
-                  width: 200,
-                  height: 140,
-                  borderRadius: 12,
+                  width: isScreen ? '100%' : 200,
+                  height: isScreen ? '100dvh' : 140,
+                  borderRadius: isScreen ? 0 : 12,
                   background: 'linear-gradient(90deg, #1a1a1a 0%, #2a2a2a 50%, #1a1a1a 100%)',
                   backgroundSize: '200% 100%',
                   animation: 'cinetrip-shimmer 1.5s infinite',
                 }}
               />
             ))
+          : isScreen
+          ? photos.slice(0, visibleCount).map((p, idx) => {
+              const slideId = p.contentId || idx;
+              const infoOpen = infoId === slideId;
+              return (
+              <article key={slideId} className="pgs-screen-slide">
+                <FastImg
+                  src={p.imageUrl || p.thumbnailUrl}
+                  fallbackSrc={p.thumbnailUrl}
+                  mode="full"
+                  alt={p.title || '관광 사진'}
+                  draggable={false}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onDragStart={(e) => e.preventDefault()}
+                />
+                <button
+                  type="button"
+                  className={`pgs-screen-more${infoOpen ? ' is-on' : ''}`}
+                  aria-label={infoOpen ? '설명 닫기' : '설명'}
+                  aria-pressed={infoOpen}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setInfoId((cur) => (cur === slideId ? null : slideId));
+                  }}
+                >
+                  <MoreHorizontal size={22} />
+                </button>
+                <AnimatePresence>
+                  {infoOpen && (
+                    <motion.div
+                      key="info"
+                      className="pgs-screen-info"
+                      initial={{ opacity: 0, y: 18 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 18 }}
+                      transition={{ duration: 0.2, ease: 'easeOut' }}
+                    >
+                      <PhotoInfo photo={p} />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </article>
+              );
+            })
           : photos.slice(0, visibleCount).map((p, idx) => (
               <motion.button
                 key={p.contentId || idx}
@@ -562,6 +675,33 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
         )}
       </AnimatePresence>
     </section>
+  );
+}
+
+function PhotoInfo({ photo, className }) {
+  return (
+    <div className={className}>
+      <h4 style={{ fontSize: 18, fontWeight: 700, color: '#fff', margin: '0 0 8px' }}>
+        {photo.title || '무제'}
+      </h4>
+      {photo.filmSite && (
+        <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, color: '#e8e8ed', margin: '0 0 10px' }}>
+          <MapPin size={15} style={{ color: '#c4b5fd', flexShrink: 0 }} />
+          {photo.filmSite}
+        </p>
+      )}
+      <p style={{ fontSize: 13, fontWeight: 500, color: '#cbd5e1', margin: '0 0 12px', lineHeight: 1.55 }}>
+        {photo.photographer && <span>작가: {photo.photographer} · </span>}
+        {photo.award && <span>{photo.award}</span>}
+        {photo.filmDay && <span> · 촬영 {formatFilmDay(photo.filmDay)}</span>}
+      </p>
+      {photo.keywords && (
+        <p style={{ fontSize: 12, color: '#b8c0cc', margin: 0, lineHeight: 1.6 }}>{photo.keywords}</p>
+      )}
+      <p style={{ fontSize: 11, color: '#94a3b8', marginTop: 12, lineHeight: 1.45 }}>
+        © 한국관광공사 포토코리아 관광공모전
+      </p>
+    </div>
   );
 }
 

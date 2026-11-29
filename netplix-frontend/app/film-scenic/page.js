@@ -62,11 +62,11 @@ export default function FilmScenicPage() {
         overflow: 'hidden',
         background: 'transparent',
         color: '#f8fafc',
-        padding: '32px 16px 88px',
+        padding: '32px 0 88px',
       }}
     >
       <AmbientBackdrop palette={['#fbbf24', '#f472b6', '#6366f1', '#0ea5e9']} intensity={0.75} />
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1024, margin: '0 auto' }}>
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1024, margin: '0 auto', padding: '0 16px' }}>
         <motion.header
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -197,28 +197,17 @@ export default function FilmScenicPage() {
             })}
           </div>
         </motion.div>
+      </div>
 
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.16, duration: 0.45 }}
-          style={{
-            padding: '18px 16px 22px',
-            borderRadius: 20,
-            background: 'linear-gradient(165deg, rgba(15,23,42,0.88), rgba(8,10,22,0.92))',
-            border: '1px solid rgba(165,180,252,0.22)',
-            boxShadow: '0 24px 56px rgba(0,0,0,0.45)',
-            marginBottom: 32,
-          }}
-        >
-          <PhotoGalleryStrip
-            key={areaCode ?? 'all'}
-            areaCode={areaCode}
-            limit={0}
-            title={stripTitle}
-          />
-        </motion.section>
+      <PhotoGalleryStrip
+        key={areaCode ?? 'all'}
+        areaCode={areaCode}
+        limit={0}
+        layout="screen"
+        title={stripTitle}
+      />
 
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1024, margin: '0 auto', padding: '0 16px' }}>
         <motion.section
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
