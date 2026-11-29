@@ -69,6 +69,8 @@ export default function TourGallerySection({
   soundSearchKeyword,
   /** 광역 코드(1~39 등) — 카드 썸네일 우상단 동일 지역 날씨 표시 */
   weatherRegionCode = null,
+  /** true 면 촬영지의 동·구로 묶어 한 묶음만 보여 준다. */
+  groupByDong = false,
 }) {
   const { t, i18n } = useTranslation();
   const isRail = layout === "rail";
@@ -77,9 +79,41 @@ export default function TourGallerySection({
   const [errored, setErrored] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [placeKey, setPlaceKey] = useState(null);
+  const placeTouched = useRef(false);
   const sentinelRef = useRef(null);
   /** layout="rail" + infinite 일 때 가로 스크롤 컨테이너 (끝 도달 시 더 그리기) */
   const railRef = useRef(null);
+
+  const placeGroups = useMemo(
+    () => (groupByDong ? buildPlaceGroups(items) : null),
+    [groupByDong, items]
+  );
+
+  useEffect(() => {
+    placeTouched.current = false;
+  }, [keyword]);
+
+  useEffect(() => {
+    if (!placeGroups?.length) return undefined;
+    setPlaceKey((cur) => {
+      if (placeTouched.current && cur && placeGroups.some((g) => g.key === cur)) return cur;
+      return placeGroups[0].key;
+    });
+    return undefined;
+  }, [placeGroups]);
+
+  useEffect(() => {
+    if (!groupByDong) return undefined;
+    setVisibleCount(pageSize);
+    setSelectedIndex(null);
+    return undefined;
+  }, [groupByDong, placeKey, pageSize]);
+
+  const viewItems = useMemo(() => {
+    if (!placeGroups || !placeKey) return items;
+    return placeGroups.find((g) => g.key === placeKey)?.items ?? items;
+  }, [placeGroups, placeKey, items]);
 
   const [odiiLangRev, setOdiiLangRev] = useState(0);
   useEffect(() => subscribeAudioGuideOdiiLang(() => setOdiiLangRev((n) => n + 1)), []);
@@ -171,7 +205,7 @@ export default function TourGallerySection({
     if (!soundLayerEnabled || loading || !items.length) return undefined;
     const controller = new AbortController();
     // 이미지 대역폭을 먼저 쓰고, 오디오 매칭은 idle 이후 소수만 조회.
-    const slice = items.slice(0, Math.min(visibleCount, 12));
+    const slice = viewItems.slice(0, Math.min(visibleCount, 12));
     const run = () => {
       prefetchGalleryOdiiBatch(slice, effectiveSoundKeyword, lang, {
         photoIndexOffset: 0,
@@ -197,7 +231,7 @@ export default function TourGallerySection({
   }, [
     soundLayerEnabled,
     loading,
-    items,
+    viewItems,
     visibleCount,
     effectiveSoundKeyword,
     lang,
@@ -483,13 +517,13 @@ export default function TourGallerySection({
     if (!infinite || isRail) return undefined;
     if (typeof window === "undefined") return undefined;
     if (!sentinelRef.current) return undefined;
-    if (visibleCount >= items.length) return undefined;
+    if (visibleCount >= viewItems.length) return undefined;
     const el = sentinelRef.current;
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
           if (e.isIntersecting) {
-            setVisibleCount((c) => Math.min(c + pageSize, items.length));
+            setVisibleCount((c) => Math.min(c + pageSize, viewItems.length));
           }
         }
       },
@@ -497,7 +531,7 @@ export default function TourGallerySection({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [infinite, isRail, pageSize, items.length, visibleCount]);
+  }, [infinite, isRail, pageSize, viewItems.length, visibleCount]);
 
   // 무한 스크롤(rail): 가로로 끝까지 밀면 남은 카드 chunk 로드 (세로 스크롤 없이도 동작).
   useEffect(() => {
@@ -511,12 +545,12 @@ export default function TourGallerySection({
       raf = requestAnimationFrame(() => {
         raf = 0;
         setVisibleCount((c) => {
-          if (c >= items.length) return c;
+          if (c >= viewItems.length) return c;
           if (
             el.scrollLeft + el.clientWidth >=
             el.scrollWidth - thresholdPx
           ) {
-            return Math.min(c + pageSize, items.length);
+            return Math.min(c + pageSize, viewItems.length);
           }
           return c;
         });
@@ -527,7 +561,7 @@ export default function TourGallerySection({
       el.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [infinite, isRail, loading, pageSize, items.length]);
+  }, [infinite, isRail, loading, pageSize, viewItems.length]);
 
   const handleClose = useCallback(() => setSelectedIndex(null), []);
 
@@ -537,12 +571,12 @@ export default function TourGallerySection({
 
   const prefetchOdiiForIndex = useCallback(
     (idx) => {
-      if (!soundLayerEnabled || idx == null || idx < 0 || !items[idx]) return;
-      ensureGalleryOdiiMatch(lang, items[idx], effectiveSoundKeyword, idx, {
+      if (!soundLayerEnabled || idx == null || idx < 0 || !viewItems[idx]) return;
+      ensureGalleryOdiiMatch(lang, viewItems[idx], effectiveSoundKeyword, idx, {
         onUpdate: bumpOdiiMatch,
       });
     },
-    [soundLayerEnabled, items, lang, effectiveSoundKeyword, bumpOdiiMatch]
+    [soundLayerEnabled, viewItems, lang, effectiveSoundKeyword, bumpOdiiMatch]
   );
 
   const handlePrev = useCallback(() => {
@@ -557,13 +591,13 @@ export default function TourGallerySection({
 
   const handleNext = useCallback(() => {
     setSelectedIndex((p) => {
-      if (p == null || p >= items.length - 1) return p;
+      if (p == null || p >= viewItems.length - 1) return p;
       const next = p + 1;
       prefetchOdiiForIndex(next);
       prefetchOdiiForIndex(next + 1);
       return next;
     });
-  }, [items.length, prefetchOdiiForIndex]);
+  }, [viewItems.length, prefetchOdiiForIndex]);
 
   useEffect(() => {
     if (selectedIndex === null) return undefined;
@@ -583,8 +617,8 @@ export default function TourGallerySection({
 
   const totalLabel = useMemo(() => {
     if (loading) return null;
-    return t("tourGallery.totalCount", { count: items.length });
-  }, [items.length, loading, t]);
+    return t("tourGallery.totalCount", { count: viewItems.length });
+  }, [viewItems.length, loading, t]);
 
   // 데이터가 없고 로딩/에러도 끝났다면 섹션 전체 숨김
   if (!loading && !errored && items.length === 0) return null;
@@ -604,6 +638,30 @@ export default function TourGallerySection({
           )}
         </h2>
         {subtitle && <p className="tg-sub">{subtitle}</p>}
+        {placeGroups && placeGroups.length > 0 && (
+          <div className="tg-places" role="tablist" aria-label="동·구">
+            {placeGroups.map((g) => {
+              const on = g.key === placeKey;
+              return (
+                <button
+                  key={g.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  className={`tg-place${on ? " is-on" : ""}`}
+                  style={on ? { background: accent, borderColor: accent, color: "#fff" } : undefined}
+                  onClick={() => {
+                    placeTouched.current = true;
+                    setPlaceKey(g.key);
+                  }}
+                >
+                  {g.key}
+                  <span className="tg-place-count">{g.items.length}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {soundLayerEnabled && (
           <p className="tg-sound-hint">
             <Headphones size={14} aria-hidden className="tg-sound-hint-ic" />
@@ -629,7 +687,7 @@ export default function TourGallerySection({
                 </div>
               </div>
             ))
-          : items.slice(0, visibleCount).map((item, index) => {
+          : viewItems.slice(0, visibleCount).map((item, index) => {
               void odiiMatchRev;
               const odiiMatch = soundLayerEnabled
                 ? getGalleryOdiiMatch(lang, item, effectiveSoundKeyword)
@@ -700,49 +758,49 @@ export default function TourGallerySection({
             })}
       </div>
 
-      {infinite && !loading && visibleCount < items.length && !isRail && (
+      {infinite && !loading && visibleCount < viewItems.length && !isRail && (
         <div className="tg-more">
           <div ref={sentinelRef} aria-hidden className="tg-sentinel" />
           <button
             type="button"
             className="tg-more-btn"
             onClick={() =>
-              setVisibleCount((c) => Math.min(c + pageSize, items.length))
+              setVisibleCount((c) => Math.min(c + pageSize, viewItems.length))
             }
           >
             {t("tourGallery.loadMore", {
               shown: visibleCount,
-              total: items.length,
+              total: viewItems.length,
             })}
           </button>
         </div>
       )}
-      {infinite && !loading && visibleCount < items.length && isRail && (
+      {infinite && !loading && visibleCount < viewItems.length && isRail && (
         <div className="tg-more tg-more--railHint">
           <button
             type="button"
             className="tg-more-btn"
             onClick={() =>
-              setVisibleCount((c) => Math.min(c + pageSize, items.length))
+              setVisibleCount((c) => Math.min(c + pageSize, viewItems.length))
             }
           >
             {t("tourGallery.loadMore", {
               shown: visibleCount,
-              total: items.length,
+              total: viewItems.length,
             })}
           </button>
         </div>
       )}
 
-      {selectedIndex !== null && items[selectedIndex] && (
+      {selectedIndex !== null && viewItems[selectedIndex] && (
         <GalleryLightboxPortal>
           <Lightbox
-            item={items[selectedIndex]}
+            item={viewItems[selectedIndex]}
             index={selectedIndex}
-            total={items.length}
+            total={viewItems.length}
             weatherRegionCode={weatherRegionCode}
             hasPrev={selectedIndex > 0}
-            hasNext={selectedIndex < items.length - 1}
+            hasNext={selectedIndex < viewItems.length - 1}
             onClose={handleClose}
             onPrev={handlePrev}
             onNext={handleNext}
@@ -1263,6 +1321,61 @@ function formatMonth(ym) {
   return ym;
 }
 
+const OTHER_PLACE = "그 밖";
+
+function locationTokens(loc) {
+  return String(loc || "")
+    .split(/[\s,·_/]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => {
+      const gluedDong = t.match(/^([가-힣]{1,10}동)\d+가$/);
+      return gluedDong ? gluedDong[1] : t;
+    });
+}
+
+/** 촬영지 문자열에 적힌 행정구역만. 제목·상호(막걸리, 닭한마리)는 보지 않는다. */
+function placeKeyOf(item) {
+  const tokens = locationTokens(item?.photoLocation);
+  const dong = [...tokens].reverse().find((t) => /^[가-힣]{1,10}(?:동|읍|면)$/.test(t));
+  if (dong) return dong;
+  const hasEupMyeon = tokens.some((t) => /(?:읍|면)$/.test(t));
+  if (hasEupMyeon) {
+    const ri = [...tokens].reverse().find((t) => /^[가-힣]{1,8}리$/.test(t));
+    if (ri) return ri;
+  }
+  const ga = [...tokens].reverse().find((t) => /^(?:[가-힣]{1,8})?\d+가$/.test(t));
+  if (ga) return ga;
+  const gu = [...tokens].reverse().find((t) => /^[가-힣]{1,6}구$/.test(t) && !t.endsWith("지구"));
+  if (gu) return gu;
+  return OTHER_PLACE;
+}
+
+function buildPlaceGroups(list) {
+  const map = new Map();
+  for (const item of list) {
+    const key = placeKeyOf(item);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(item);
+  }
+  const groups = [];
+  for (const [key, groupItems] of map) {
+    groups.push({ key, items: groupItems });
+  }
+  groups.sort((a, b) => {
+    const rank = (key) => {
+      if (key === OTHER_PLACE) return 3;
+      if (/(?:동|읍|면|리)$/.test(key) || /\d+가$/.test(key)) return 0;
+      if (/구$/.test(key)) return 1;
+      return 2;
+    };
+    const d = rank(a.key) - rank(b.key);
+    if (d !== 0) return d;
+    return b.items.length - a.items.length;
+  });
+  return groups;
+}
+
 const cssBlock = `
 .tg-section {
   width: 100%;
@@ -1288,6 +1401,34 @@ const cssBlock = `
   margin: 4px 0 0;
   font-size: 0.85rem;
   color: #9aa0a6;
+}
+.tg-places {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 2px 2px;
+  scrollbar-width: none;
+}
+.tg-places::-webkit-scrollbar { display: none; }
+.tg-place {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.tg-place-count {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
 }
 .tg-sound-hint {
   margin: 10px 4px 0;

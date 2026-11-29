@@ -1185,6 +1185,7 @@ function CineTripPageInner() {
             infinite
             pageSize={24}
             weatherRegionCode={selectedAreaCode}
+            groupByDong
           />
         )}
 
