@@ -5,7 +5,8 @@
  *
  * 데이터 소스:
  *  - GET /api/v1/camping?limit=0              (전국 전체, basedList)
- *  - GET /api/v1/camping/nearby?lat&lon&radius (locationBasedList)
+ *  - GET /api/v1/camping/nearby 는 반경이 30km 로 잘린다.
+ *    "내 주변 야영장 찾기" 는 전국 목록을 거리순으로 정렬해 가장 가까운 곳부터 보여 준다.
  *  - GET /api/v1/camping/search?q=<keyword>   (searchList)
  *
  * UI 구성:
@@ -41,7 +42,6 @@ import {
   Phone,
   List as ListIcon,
   Map as MapIcon,
-  Ruler,
   ExternalLink,
 } from "lucide-react";
 
@@ -78,8 +78,35 @@ if (typeof window !== "undefined") {
 
 const KOREA_CENTER = [36.5, 127.5];
 const DEFAULT_ZOOM = 7;
-const RADIUS_OPTIONS = [10, 30, 50]; // km
 const PAGE_SIZE = 24;
+
+function distanceKmBetween(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** 좌표가 있는 야영장을 가까운 순으로 둔다. 좌표가 없는 항목은 뒤로 보낸다. */
+function rankCampsitesByDistance(sites, lat, lon) {
+  return sites
+    .map((site) => {
+      if (site?.latitude == null || site?.longitude == null) {
+        return { ...site, distanceKm: null };
+      }
+      return {
+        ...site,
+        distanceKm: distanceKmBetween(lat, lon, site.latitude, site.longitude),
+      };
+    })
+    .sort((a, b) => {
+      if (a.distanceKm == null) return 1;
+      if (b.distanceKm == null) return -1;
+      return a.distanceKm - b.distanceKm;
+    });
+}
 
 /**
  * 목록 페이지의 인메모리 + sessionStorage 캐시.
@@ -303,7 +330,6 @@ function CampingInner() {
   // 주변 모드 — 캐시가 nearby 모드였다면 그 상태를 그대로 복원해 GPS 재요청을 회피.
   const [nearbyMode, setNearbyMode] = useState(!!cacheHit?.nearbyMode);
   const [userPos, setUserPos] = useState(null);
-  const [radiusKm, setRadiusKm] = useState(30);
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState("");
   const [locSource, setLocSource] = useState("");
@@ -436,25 +462,20 @@ function CampingInner() {
     applyKeyword(searchInput);
   };
 
-  const fetchNearby = useCallback(async (lat, lon, rKm) => {
+  const fetchNearby = useCallback(async (lat, lon) => {
     setNearbyLoading(true);
     setNearbyError("");
     try {
-      const rMeters = Math.round(rKm * 1000);
-      const res = await axios.get(`/api/v1/camping/nearby`, {
-        params: { lat, lon, radius: rMeters, limit: 0 },
-      });
+      const res = await axios.get(`/api/v1/camping`, { params: { limit: 0 } });
       const data = Array.isArray(res?.data?.data) ? res.data.data : [];
-      setSites(data);
-      setVisibleCount(Math.min(PAGE_SIZE, data.length));
-      if (data.length === 0) {
-        setNearbyError(t("camping.noNearbyRadius", { radius: rKm }));
-      }
+      const ranked = rankCampsitesByDistance(data, lat, lon);
+      setSites(ranked);
+      setVisibleCount(Math.min(PAGE_SIZE, ranked.length));
       writeListCache({
         keyword: "",
         nearbyMode: true,
-        sites: data,
-        visibleCount: Math.min(PAGE_SIZE, data.length),
+        sites: ranked,
+        visibleCount: Math.min(PAGE_SIZE, ranked.length),
         scrollY: 0,
       });
     } catch (e) {
@@ -473,13 +494,13 @@ function CampingInner() {
       if (d.latitude && d.longitude) {
         setLocSource(t("camping.ipLocation"));
         setUserPos({ lat: d.latitude, lon: d.longitude });
-        fetchNearby(d.latitude, d.longitude, radiusKm);
+        fetchNearby(d.latitude, d.longitude);
         return;
       }
     } catch (_) {}
     setNearbyLoading(false);
     setNearbyError(t("camping.locationUnavailable"));
-  }, [fetchNearby, radiusKm, t]);
+  }, [fetchNearby, t]);
 
   const nearbyBtnRef = useRef(null);
 
@@ -496,11 +517,11 @@ function CampingInner() {
       const { lat, lon } = await getDeviceLocation({ timeout: 15000 });
       setLocSource(t("camping.gpsLocation"));
       setUserPos({ lat, lon });
-      fetchNearby(lat, lon, radiusKm);
+      fetchNearby(lat, lon);
     } catch (_) {
       fallbackToIp();
     }
-  }, [fallbackToIp, fetchNearby, radiusKm, router, t]);
+  }, [fallbackToIp, fetchNearby, router, t]);
 
   const onNearbyPress = () => {
     spawnNearbyBurst(nearbyBtnRef.current, t("camping.findNearbyBtn"));
@@ -521,11 +542,6 @@ function CampingInner() {
       handleNearby();
     }
   }, [mounted, searchParams, handleNearby]);
-
-  const handleRadiusChange = (r) => {
-    setRadiusKm(r);
-    if (nearbyMode && userPos) fetchNearby(userPos.lat, userPos.lon, r);
-  };
 
   const exitNearby = () => {
     setNearbyMode(false);
@@ -650,20 +666,6 @@ function CampingInner() {
             <button type="button" onClick={exitNearby} className="cmp-nearby-close" aria-label={t("camping.exit")}>
               <X size={16} />
             </button>
-          </div>
-          <div className="cmp-nearby-radius">
-            <Ruler size={14} />
-            <span>{t("camping.radiusLabel")}</span>
-            {RADIUS_OPTIONS.map((r) => (
-              <button
-                key={r}
-                type="button"
-                className={`cmp-radius-chip ${radiusKm === r ? "cmp-radius-chip-active" : ""}`}
-                onClick={() => handleRadiusChange(r)}
-              >
-                {r}km
-              </button>
-            ))}
           </div>
           {nearbyError && <div className="cmp-nearby-error">{nearbyError}</div>}
         </div>
