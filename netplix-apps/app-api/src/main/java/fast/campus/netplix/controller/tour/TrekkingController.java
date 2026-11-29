@@ -13,12 +13,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 한국관광공사 두루누비(B551011/Durunubi) 걷기여행 공개 API.
@@ -101,40 +104,21 @@ public class TrekkingController {
         }
 
         try {
-            HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
-            conn.setRequestMethod("GET");
-            conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(5_000);
-            conn.setReadTimeout(15_000);
-            // 두루누비 WAF 가 기본/비표준 User-Agent 를 차단하므로 일반 브라우저처럼 보이게 요청
-            conn.setRequestProperty("User-Agent",
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                            + "Chrome/124.0.0.0 Safari/537.36");
-            conn.setRequestProperty("Accept", "application/gpx+xml, application/xml, text/xml, */*;q=0.8");
-            conn.setRequestProperty("Accept-Language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7");
-            conn.setRequestProperty("Referer", "https://www.durunubi.kr/");
-            conn.setRequestProperty("Cache-Control", "no-cache");
-
-            int status = conn.getResponseCode();
-            if (status / 100 != 2) {
-                conn.disconnect();
-                log.warn("[DURUNUBI-GPX] 업스트림 비정상 상태 status={} url={}", status, url);
+            // 자바 HttpURLConnection 은 두루누비 WAF 가 짧은 HTML(약 408바이트)로 거절한다.
+            // 같은 서버의 curl 은 GPX 를 받으므로 curl 을 먼저 쓰고, 없으면 자바 요청으로 넘긴다.
+            byte[] bytes = fetchGpxWithCurl(uri);
+            if (bytes == null) {
+                bytes = fetchGpxWithJava(uri);
+            }
+            if (bytes == null) {
+                log.warn("[DURUNUBI-GPX] 업스트림 비정상 상태 url={}", url);
                 return ResponseEntity.status(502).build();
             }
 
-            String upstreamCt = conn.getContentType();
-            byte[] bytes;
-            try (InputStream in = conn.getInputStream()) {
-                bytes = in.readAllBytes();
-            } finally {
-                conn.disconnect();
-            }
-
-            // WAF 가 차단 시 Content-Type: text/html 로 짧은 HTML 을 내려주는 케이스 방어
             boolean looksLikeGpx = bytes.length > 200 && startsWithGpx(bytes);
             if (!looksLikeGpx) {
-                log.warn("[DURUNUBI-GPX] GPX 가 아닌 응답 감지 contentType={} size={} url={}",
-                        upstreamCt, bytes.length, url);
+                log.warn("[DURUNUBI-GPX] GPX 가 아닌 응답 감지 size={} preview={} url={}",
+                        bytes.length, preview(bytes), url);
                 return ResponseEntity.status(502).build();
             }
 
@@ -154,6 +138,97 @@ public class TrekkingController {
             log.warn("[DURUNUBI-GPX] 프록시 실패 url={} err={}", url, ex.getMessage());
             return ResponseEntity.status(502).build();
         }
+    }
+
+    private static final String BROWSER_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                    + "Chrome/124.0.0.0 Safari/537.36";
+
+    /**
+     * curl 로 GPX 를 받는다. 프로세스를 띄울 수 없으면 null.
+     * 셸을 거치지 않고 인자로만 URL 을 넘긴다. https 만 허용한다.
+     */
+    private byte[] fetchGpxWithCurl(URI uri) {
+        ProcessBuilder pb = new ProcessBuilder(
+                "curl",
+                "--silent",
+                "--show-error",
+                "--proto", "=https",
+                "--max-time", "20",
+                "--max-filesize", "8000000",
+                "-A", BROWSER_UA,
+                "-e", "https://www.durunubi.kr/",
+                "-H", "Accept: application/gpx+xml, application/xml, text/xml, */*;q=0.8",
+                "-H", "Accept-Language: ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+                uri.toASCIIString());
+        pb.redirectError(ProcessBuilder.Redirect.PIPE);
+        try {
+            Process process = pb.start();
+            ByteArrayOutputStream err = new ByteArrayOutputStream();
+            Thread errThread = new Thread(() -> {
+                try (InputStream in = process.getErrorStream()) {
+                    in.transferTo(err);
+                } catch (IOException ignored) {
+                    // 실패 원문은 아래 exit code 로그로 충분하다
+                }
+            }, "durunubi-gpx-curl-err");
+            errThread.setDaemon(true);
+            errThread.start();
+            byte[] body;
+            try (InputStream in = process.getInputStream()) {
+                body = in.readAllBytes();
+            }
+            if (!process.waitFor(25, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                log.warn("[DURUNUBI-GPX] curl 시간 초과 url={}", uri);
+                return null;
+            }
+            errThread.join(1000);
+            if (process.exitValue() != 0) {
+                log.warn("[DURUNUBI-GPX] curl 실패 exit={} err={} url={}",
+                        process.exitValue(), err.toString(StandardCharsets.UTF_8).trim(), uri);
+                return null;
+            }
+            return body;
+        } catch (IOException ex) {
+            log.warn("[DURUNUBI-GPX] curl 실행 불가 err={}", ex.getMessage());
+            return null;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("[DURUNUBI-GPX] curl 대기 중단 url={}", uri);
+            return null;
+        }
+    }
+
+    /** curl 을 쓸 수 없을 때의 보조 경로. WAF 가 자바 클라이언트를 HTML 로 거절하는 경우가 있다. */
+    private byte[] fetchGpxWithJava(URI uri) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
+        conn.setRequestMethod("GET");
+        conn.setInstanceFollowRedirects(false);
+        conn.setConnectTimeout(5_000);
+        conn.setReadTimeout(15_000);
+        conn.setRequestProperty("User-Agent", BROWSER_UA);
+        conn.setRequestProperty("Accept", "application/gpx+xml, application/xml, text/xml, */*;q=0.8");
+        conn.setRequestProperty("Accept-Language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7");
+        conn.setRequestProperty("Referer", "https://www.durunubi.kr/");
+        try {
+            int status = conn.getResponseCode();
+            if (status / 100 != 2) {
+                log.warn("[DURUNUBI-GPX] 자바 요청 비정상 상태 status={} url={}", status, uri);
+                return null;
+            }
+            try (InputStream in = conn.getInputStream()) {
+                return in.readAllBytes();
+            }
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static String preview(byte[] bytes) {
+        int n = Math.min(bytes.length, 160);
+        String text = new String(bytes, 0, n, StandardCharsets.UTF_8).replaceAll("\\s+", " ").trim();
+        return text.length() > 140 ? text.substring(0, 140) : text;
     }
 
     /**
