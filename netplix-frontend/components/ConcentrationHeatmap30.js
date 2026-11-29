@@ -411,9 +411,14 @@ export default function ConcentrationHeatmap30({ areaCode = null, regionLabel = 
           gap: 1px;
         }
 
-        .concentration-h30__legendPeople .concentration-h30__person {
-          width: 9px;
-          height: 15px;
+        .concentration-h30__legendPeople .concentration-h30__person,
+        .concentration-h30__markPeople .concentration-h30__person {
+          width: 8px;
+          height: 13px;
+          max-width: 8px;
+          max-height: 13px;
+          aspect-ratio: auto;
+          flex: 0 0 8px;
         }
 
         .concentration-h30__mark {
