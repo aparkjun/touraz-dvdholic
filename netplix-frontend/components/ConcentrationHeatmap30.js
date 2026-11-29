@@ -104,7 +104,7 @@ export default function ConcentrationHeatmap30({ areaCode = null, regionLabel = 
             </span>
           )}
         </div>
-        <p className="concentration-h30__source">출처: 한국관광공사 관광지 집중률 방문자 추이 예측</p>
+        <p className="concentration-h30__source">사람이 많을수록 붐비는 날 · 한국관광공사 관광지 집중률 예측</p>
       </div>
 
       {loading ? (
@@ -142,8 +142,7 @@ export default function ConcentrationHeatmap30({ areaCode = null, regionLabel = 
               className="concentration-h30__cta concentration-h30__cta--quiet"
             >
               <TrendingDown size={14} strokeWidth={2.5} />
-              가장 한가한 날 {formatDateShort(bestDay.baseDate)} ·{' '}
-              {bestDay.concentrationRate?.toFixed(1)} → 힐링하러 가기
+              가장 한가한 날 {formatDateShort(bestDay.baseDate)} · {tierOf(bestDay.concentrationRate)?.label} → 힐링하러 가기
             </Link>
           )}
           {worstDay && (
@@ -153,27 +152,30 @@ export default function ConcentrationHeatmap30({ areaCode = null, regionLabel = 
               className="concentration-h30__cta concentration-h30__cta--busy"
             >
               <TrendingUp size={14} strokeWidth={2.5} />
-              가장 붐비는 날 {formatDateShort(worstDay.baseDate)} ·{' '}
-              {worstDay.concentrationRate?.toFixed(1)}
+              가장 붐비는 날 {formatDateShort(worstDay.baseDate)} · {tierOf(worstDay.concentrationRate)?.label}
             </Link>
           )}
           {avg != null && (
             <span className="concentration-h30__avg">
-              30일 평균 <strong>{avg.toFixed(1)}</strong>
+              30일 평균 <CrowdMark rate={avg} />
             </span>
           )}
         </div>
         <div className="concentration-h30__legend">
           {LEVELS.map((l) => (
             <span key={l.label} className="concentration-h30__legendPill">
-              <span className="concentration-h30__legendSwatch" style={{ background: l.gradient }} />
+              <span className="concentration-h30__legendPeople" aria-hidden="true">
+                {Array.from({ length: l.count }).map((_, i) => (
+                  <PersonIcon key={i} color={l.color} />
+                ))}
+              </span>
               {l.label}
             </span>
           ))}
         </div>
       </div>
 
-      <style jsx>{`
+      <style jsx global>{`
         .concentration-h30 {
           position: relative;
           margin-top: 20px;
@@ -324,58 +326,34 @@ export default function ConcentrationHeatmap30({ areaCode = null, regionLabel = 
           justify-content: center;
           min-height: 0;
           font-weight: 700;
+          background: rgba(15, 23, 42, 0.55);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          color: #e2e8f0;
           transition:
             transform 0.2s cubic-bezier(0.34, 1.2, 0.64, 1),
             box-shadow 0.2s ease,
             border-color 0.2s ease;
-          box-shadow:
-            0 1px 0 rgba(255, 255, 255, 0.12) inset,
-            0 8px 20px -8px rgba(0, 0, 0, 0.45);
+          box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.55);
         }
 
         .concentration-h30__cell--weekend {
-          border-color: rgba(147, 197, 253, 0.28) !important;
+          box-shadow:
+            inset 0 0 0 1px rgba(147, 197, 253, 0.18),
+            0 8px 20px -12px rgba(0, 0, 0, 0.55);
         }
 
         .concentration-h30__cell--empty {
-          background: linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
-          border: 1px solid rgba(255, 255, 255, 0.06);
+          background: rgba(255, 255, 255, 0.03);
+          border: 1px dashed rgba(148, 163, 184, 0.22);
           color: #64748b;
           cursor: default;
           box-shadow: none;
         }
 
-        .concentration-h30__cell--quiet {
-          background: linear-gradient(145deg, #0f766e 0%, #059669 42%, #047857 100%);
-          border: 1px solid rgba(110, 231, 183, 0.35);
-          color: #ecfdf5;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-        }
-
-        .concentration-h30__cell--normal {
-          background: linear-gradient(145deg, #ca8a04 0%, #d97706 48%, #b45309 100%);
-          border: 1px solid rgba(253, 224, 71, 0.35);
-          color: #fffbeb;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
-        }
-
-        .concentration-h30__cell--busy {
-          background: linear-gradient(145deg, #e11d48 0%, #f43f5e 50%, #be123c 100%);
-          border: 1px solid rgba(253, 164, 175, 0.45);
-          color: #fff1f2;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-        }
-
-        .concentration-h30__cell--critical {
-          background: linear-gradient(145deg, #991b1b 0%, #dc2626 42%, #7f1d1d 100%);
-          border: 1px solid rgba(252, 165, 165, 0.5);
-          color: #fef2f2;
-          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-          box-shadow:
-            0 1px 0 rgba(255, 255, 255, 0.15) inset,
-            0 0 22px -4px rgba(239, 68, 68, 0.35),
-            0 10px 24px -10px rgba(0, 0, 0, 0.5);
-        }
+        .concentration-h30__cell--quiet { border-color: rgba(52, 211, 153, 0.45); }
+        .concentration-h30__cell--normal { border-color: rgba(251, 191, 36, 0.45); }
+        .concentration-h30__cell--busy { border-color: rgba(251, 113, 133, 0.5); }
+        .concentration-h30__cell--critical { border-color: rgba(244, 63, 94, 0.7); }
 
         .concentration-h30__cellInner {
           flex: 1 1 auto;
@@ -392,70 +370,65 @@ export default function ConcentrationHeatmap30({ areaCode = null, regionLabel = 
           box-sizing: border-box;
         }
 
-        /* 숫자는 어두운 글래스 필 위에 올려 그라데이션과 무관하게 읽기 쉽게 — 셀 정중앙 */
-        .concentration-h30__cellNums {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          align-self: center;
-          margin-inline: auto;
-          text-align: center;
-          width: min(100%, 88%);
-          max-width: 100%;
-          padding: 8px 10px;
-          border-radius: 12px;
-          font-variant-numeric: tabular-nums;
-          box-sizing: border-box;
-          background: rgba(15, 23, 42, 0.78);
-          border: 1px solid rgba(255, 255, 255, 0.32);
-          box-shadow:
-            0 2px 10px rgba(0, 0, 0, 0.35),
-            inset 0 1px 0 rgba(255, 255, 255, 0.12);
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-        }
-
-        .concentration-h30__cellNums--empty {
-          background: rgba(15, 23, 42, 0.42);
-          border-color: rgba(148, 163, 184, 0.18);
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        }
-
         .concentration-h30__cellDay {
           display: block;
           width: 100%;
           text-align: center;
-          font-size: clamp(15px, 4.2vw, 18px);
-          line-height: 1.1;
-          font-weight: 800;
-          letter-spacing: -0.02em;
-          color: #ffffff;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-        }
-
-        .concentration-h30__cellRate {
-          display: block;
-          width: 100%;
-          text-align: center;
-          margin-top: 5px;
-          font-size: clamp(12px, 3.4vw, 14px);
+          font-size: 11px;
+          line-height: 1;
           font-weight: 700;
-          letter-spacing: 0.04em;
+          letter-spacing: 0.02em;
+          color: rgba(226, 232, 240, 0.72);
+        }
+
+        .concentration-h30__people {
+          flex: 1 1 auto;
+          display: flex;
+          align-items: flex-end;
+          justify-content: center;
+          gap: 4px;
+          width: 100%;
+          min-height: 0;
+          padding: 0 8px 10px;
+          box-sizing: border-box;
+        }
+
+        .concentration-h30__person {
+          width: 22%;
+          height: auto;
+          aspect-ratio: 16 / 28;
+          display: block;
+          flex: 0 0 auto;
+        }
+
+        .concentration-h30__people[data-count="1"] .concentration-h30__person { width: 36%; }
+        .concentration-h30__people[data-count="2"] .concentration-h30__person { width: 30%; }
+        .concentration-h30__people[data-count="3"] .concentration-h30__person { width: 24%; }
+
+        .concentration-h30__legendPeople {
+          display: inline-flex;
+          align-items: flex-end;
+          gap: 1px;
+        }
+
+        .concentration-h30__legendPeople .concentration-h30__person {
+          width: 9px;
+          height: 15px;
+        }
+
+        .concentration-h30__mark {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          margin-left: 6px;
           color: #f1f5f9;
-          opacity: 1;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+          font-weight: 700;
         }
 
-        .concentration-h30__cellNums--empty .concentration-h30__cellDay {
-          color: #cbd5e1;
-          text-shadow: none;
-        }
-
-        .concentration-h30__cellNums--empty .concentration-h30__cellRate {
-          color: #94a3b8;
-          font-weight: 600;
-          text-shadow: none;
+        .concentration-h30__markPeople {
+          display: inline-flex;
+          align-items: flex-end;
+          gap: 1px;
         }
 
         .concentration-h30__footer {
@@ -585,58 +558,76 @@ export default function ConcentrationHeatmap30({ areaCode = null, regionLabel = 
 }
 
 const LEVELS = [
-  {
-    max: 30,
-    label: '여유',
-    gradient: 'linear-gradient(145deg, #0f766e, #34d399)',
-  },
-  {
-    max: 60,
-    label: '보통',
-    gradient: 'linear-gradient(145deg, #ca8a04, #fbbf24)',
-  },
-  {
-    max: 85,
-    label: '혼잡',
-    gradient: 'linear-gradient(145deg, #e11d48, #fb7185)',
-  },
-  {
-    max: 101,
-    label: '매우 혼잡',
-    gradient: 'linear-gradient(145deg, #991b1b, #ef4444)',
-  },
+  { max: 30, label: '여유', count: 1, color: '#34d399' },
+  { max: 60, label: '보통', count: 2, color: '#fbbf24' },
+  { max: 85, label: '혼잡', count: 3, color: '#fb7185' },
+  { max: 101, label: '매우 혼잡', count: 4, color: '#f43f5e' },
 ];
 
+function tierOf(rate) {
+  if (typeof rate !== 'number') return null;
+  return LEVELS.find((level) => rate < level.max) || LEVELS[LEVELS.length - 1];
+}
+
 function tierClass(rate) {
-  if (rate == null || typeof rate !== 'number') return 'empty';
-  if (rate < 30) return 'quiet';
-  if (rate < 60) return 'normal';
-  if (rate < 85) return 'busy';
+  const tier = tierOf(rate);
+  if (!tier) return 'empty';
+  if (tier.count === 1) return 'quiet';
+  if (tier.count === 2) return 'normal';
+  if (tier.count === 3) return 'busy';
   return 'critical';
+}
+
+function PersonIcon({ color }) {
+  return (
+    <svg className="concentration-h30__person" viewBox="0 0 16 28" aria-hidden="true">
+      <circle cx="8" cy="4.2" r="3.15" fill={color} />
+      <path d="M2.7 27.2v-9.4c0-3.1 2.3-5.1 5.3-5.1s5.3 2 5.3 5.1v9.4H2.7z" fill={color} />
+    </svg>
+  );
+}
+
+function CrowdMark({ rate }) {
+  const tier = tierOf(rate);
+  if (!tier) return null;
+  return (
+    <span className="concentration-h30__mark">
+      <span className="concentration-h30__markPeople" aria-hidden="true">
+        {Array.from({ length: tier.count }).map((_, i) => (
+          <PersonIcon key={i} color={tier.color} />
+        ))}
+      </span>
+      {tier.label}
+    </span>
+  );
 }
 
 function HeatCell({ cell, delay, areaName }) {
   const rate = cell.row?.concentrationRate;
   const hasData = typeof rate === 'number';
-  const tier = tierClass(hasData ? rate : null);
+  const tier = tierOf(hasData ? rate : null);
   const isWeekend = cell.date.getDay() === 0 || cell.date.getDay() === 6;
 
   const dest = !hasData ? null : rate < 60 ? `/wellness?q=${encodeURIComponent(areaName || '')}` : `/photo-gallery?q=${encodeURIComponent(areaName || '')}`;
-  const hint = !hasData ? '데이터 없음' : rate < 60 ? '한산 — 이 날 힐링 스팟 보기' : '혼잡 — 이 지역 사진 갤러리 보기';
+  const hint = !hasData ? '데이터 없음' : `${tier.label} — ${rate < 60 ? '이 날 힐링 스팟 보기' : '이 지역 사진 갤러리 보기'}`;
 
   const cellClass = [
     'concentration-h30__cell',
-    `concentration-h30__cell--${tier}`,
+    `concentration-h30__cell--${tierClass(hasData ? rate : null)}`,
     isWeekend ? 'concentration-h30__cell--weekend' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   const inner = (
-    <div className={`concentration-h30__cellNums ${hasData ? '' : 'concentration-h30__cellNums--empty'}`}>
+    <>
       <span className="concentration-h30__cellDay">{cell.date.getDate()}</span>
-      <span className="concentration-h30__cellRate">{hasData ? `${rate.toFixed(0)}%` : '—'}</span>
-    </div>
+      <span className="concentration-h30__people" data-count={hasData ? tier.count : 0} aria-hidden="true">
+        {hasData
+          ? Array.from({ length: tier.count }).map((_, i) => <PersonIcon key={i} color={tier.color} />)
+          : <PersonIcon color="rgba(148,163,184,0.35)" />}
+      </span>
+    </>
   );
 
   const motionProps = {
