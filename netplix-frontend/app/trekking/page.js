@@ -782,7 +782,7 @@ function CourseCard({ course, fallbackAreaCode }) {
         }}
       />
       <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 4 }}>
-        <RegionWeatherGlyph regionCode={courseAreaCode} size={20} eager />
+        <RegionWeatherGlyph regionCode={courseAreaCode} size={26} eager animated />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         {routeLabel && (
@@ -1002,7 +1002,7 @@ function CuratedCourseCard({ course, areaCode }) {
         }}
       />
       <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 4 }}>
-        <RegionWeatherGlyph regionCode={weatherAreaCode} size={20} eager />
+        <RegionWeatherGlyph regionCode={weatherAreaCode} size={26} eager animated />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         <span
