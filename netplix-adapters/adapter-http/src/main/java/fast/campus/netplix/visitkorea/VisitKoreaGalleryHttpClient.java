@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -64,6 +65,8 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
     private long cacheMinutes;
 
     private final Map<String, CacheSnapshot> cache = new ConcurrentHashMap<>();
+    /** 429 이후 이 시각까지 galleryList/gallerySearch 신규 호출을 하지 않는다. */
+    private volatile long quotaBackoffUntilEpochMs = 0L;
     /**
      * UI 키(소문자 정규화) → 실제 KTO gallerySearchList1 에 넘긴 검색어.
      * 짧은 지명(서울)이 0건일 때 정식명(서울특별시)으로 맞춰 페이지네이션을 이어간다.
@@ -74,6 +77,24 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
     public boolean isConfigured() {
         return serviceKey != null && !serviceKey.isBlank()
                 && listUrl != null && !listUrl.isBlank();
+    }
+
+    @Override
+    public boolean isUpstreamQuotaLimited() {
+        return System.currentTimeMillis() < quotaBackoffUntilEpochMs;
+    }
+
+    private void markQuotaLimited(String reason) {
+        long until = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(6);
+        if (quotaBackoffUntilEpochMs >= until - TimeUnit.MINUTES.toMillis(1)) return;
+        quotaBackoffUntilEpochMs = until;
+        log.warn("[GALLERY] API 일일 할당량 초과 — 6시간 동안 신규 호출을 멈춥니다. reason={}", reason);
+    }
+
+    private static boolean looksLikeQuota(String message) {
+        if (message == null || message.isBlank()) return false;
+        return message.contains("429")
+                || message.contains("LIMITED_NUMBER_OF_SERVICE_REQUESTS");
     }
 
     @PostConstruct
@@ -94,7 +115,7 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
     public List<TourGallery> fetchAll(int limit) {
         if (!isConfigured()) return List.of();
         CacheSnapshot snap = getSnapshot(ALL_KEY);
-        if (isStale(snap)) {
+        if (isStale(snap) && !isUpstreamQuotaLimited()) {
             try { refreshAll(); } catch (Exception ex) {
                 log.warn("[GALLERY] 전체 갱신 실패 (stale 반환): {}", ex.getMessage());
             }
@@ -110,6 +131,12 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
         String key = keyword.trim().toLowerCase(Locale.ROOT);
 
         CacheSnapshot snap = cache.get(key);
+        if (isUpstreamQuotaLimited()) {
+            if (snap != null && snap.photos != null && !snap.photos.isEmpty()) {
+                return take(snap.photos, limit);
+            }
+            return take(filterGalleryFromAllCache(keyword.trim()), limit);
+        }
 
         // 캐시 히트 & 완전 로드 & 아직 신선 → 즉시 반환
         if (snap != null && !snap.partial && !isStale(snap)) {
@@ -125,6 +152,7 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
             String apiSearchUsed = trimmed;
 
             for (String variant : gallerySearchKeywordVariants(trimmed)) {
+                if (isUpstreamQuotaLimited()) break;
                 PageResult pr = requestPage(searchUrl, Map.of("keyword", variant), 1);
                 if (pr != null && !pr.items.isEmpty()) {
                     firstHit = pr;
@@ -172,6 +200,10 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
     }
 
     private synchronized void refreshAll() {
+        if (isUpstreamQuotaLimited()) {
+            log.info("[GALLERY] 할당량 제한 — 전체 갱신 생략");
+            return;
+        }
         List<TourGallery> photos = requestAllPages(listUrl, Map.of(), MAX_PAGES_ALL);
         if (photos == null) {
             log.warn("[GALLERY] 전체 로드 실패 - 캐시 유지(다음 요청에서 재시도)");
@@ -182,6 +214,10 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
     }
 
     private synchronized void refreshByKeyword(String keyword, String cacheKey) {
+        if (isUpstreamQuotaLimited()) {
+            log.info("[GALLERY] 할당량 제한 — 키워드 갱신 생략 keyword={}", keyword);
+            return;
+        }
         List<TourGallery> photos = requestAllPages(searchUrl, Map.of("keyword", keyword), MAX_PAGES_KEYWORD);
         if (photos == null) {
             log.warn("[GALLERY] 키워드={} 로드 실패 - 캐시 저장 스킵", keyword);
@@ -366,6 +402,9 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
             URI uri = URI.create(sb.toString());
             raw = httpClient.requestUri(uri, HttpMethod.GET, headers);
         } catch (Exception ex) {
+            if (looksLikeQuota(ex.getMessage())) {
+                markQuotaLimited(ex.getMessage());
+            }
             log.error("[GALLERY] 호출 실패 page={} url={} err={}", pageNo, urlForLog, ex.getMessage());
             return null;
         }
@@ -377,6 +416,10 @@ public class VisitKoreaGalleryHttpClient implements TourGalleryPort {
 
         // 서비스 키 미승인/쿼터 초과 시 비-JSON (XML / "Forbidden") 응답이 올 수 있음
         String trimmed = raw.trim();
+        if (looksLikeQuota(trimmed)) {
+            markQuotaLimited("body");
+            return null;
+        }
         if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
             log.warn("[GALLERY] 비-JSON 응답 (미승인/쿼터 초과 가능) page={} prefix={}",
                     pageNo, trimmed.substring(0, Math.min(80, trimmed.length())));

@@ -76,6 +76,7 @@ export default function TourGallerySection({
   const isRail = layout === "rail";
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
   const [errored, setErrored] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [visibleCount, setVisibleCount] = useState(pageSize);
@@ -441,7 +442,7 @@ export default function TourGallerySection({
         return;
       }
       try {
-        setLoading(true);
+        if (reloadTick === 0) setLoading(true);
         setErrored(false);
         const baseParams = hasKeyword ? { q: keyword } : {};
         const wantAll = limit === 0;
@@ -455,6 +456,14 @@ export default function TourGallerySection({
         setItems(arr);
         setVisibleCount(infinite ? Math.min(pageSize, arr.length) : arr.length);
         setLoading(false);
+        const quotaEmpty = arr.length === 0 && (
+          res?.data?.code === "UPSTREAM_QUOTA" || (!hasKeyword && allowEmpty)
+        );
+        if (quotaEmpty) {
+          healTimers.push(setTimeout(() => {
+            if (!cancelled) setReloadTick((n) => n + 1);
+          }, 45000));
+        }
 
         // Phase 2: 전체 목록을 백그라운드로 받아 교체(스켈레톤 없이) → 무한스크롤용.
         if (wantAll && firstLimit !== 0 && !cancelled) {
@@ -510,7 +519,7 @@ export default function TourGallerySection({
       cancelled = true;
       for (const t of healTimers) clearTimeout(t);
     };
-  }, [keyword, limit, apiBase, allowEmpty, infinite, pageSize]);
+  }, [keyword, limit, apiBase, allowEmpty, infinite, pageSize, reloadTick]);
 
   // 무한 스크롤(그리드): 하단 센티넬이 문서 뷰포트에 들어오면 visibleCount 증가.
   useEffect(() => {

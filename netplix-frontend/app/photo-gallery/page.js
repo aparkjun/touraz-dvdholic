@@ -201,10 +201,11 @@ function PhotoGalleryInner() {
 // 빈 상태의 친절한 안내는 여기서 별도로 표시.
 function NoResultsHint({ keyword }) {
   const { t } = useTranslation();
-  const [hasItems, setHasItems] = useState(null);
+  const [phase, setPhase] = useState("loading");
 
   useEffect(() => {
     let cancelled = false;
+    let timer = null;
     async function ping() {
       try {
         const params = new URLSearchParams();
@@ -214,26 +215,49 @@ function NoResultsHint({ keyword }) {
         if (!res.ok) throw new Error("non-2xx");
         const json = await res.json();
         const list = Array.isArray(json?.data) ? json.data : [];
-        if (!cancelled) setHasItems(list.length > 0);
+        if (cancelled) return;
+        if (list.length > 0) {
+          setPhase("ready");
+          return;
+        }
+        // 전국 목록이 비는 것은 검색 결과 0건이 아니다. 제공처 한도·일시 장애로 캐시가 비었을 때다.
+        const quota = json?.code === "UPSTREAM_QUOTA" || !keyword;
+        if (quota) {
+          setPhase("unavailable");
+          timer = setTimeout(ping, 45000);
+          return;
+        }
+        setPhase("empty");
       } catch {
-        if (!cancelled) setHasItems(false);
+        if (cancelled) return;
+        setPhase("unavailable");
+        timer = setTimeout(ping, 45000);
       }
     }
+    setPhase("loading");
     ping();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [keyword]);
 
-  if (hasItems !== false) return null;
+  if (phase === "loading" || phase === "ready") return null;
+  const unavailable = phase === "unavailable";
   return (
     <div className="pgp-empty" role="status">
       <div className="pgp-empty-emoji" aria-hidden>📷</div>
       <div className="pgp-empty-title">
-        {keyword
-          ? t("photoGalleryPage.emptyForKeyword", { keyword })
-          : t("photoGalleryPage.empty")}
+        {unavailable
+          ? t("photoGalleryPage.unavailable")
+          : keyword
+            ? t("photoGalleryPage.emptyForKeyword", { keyword })
+            : t("photoGalleryPage.empty")}
       </div>
       <div className="pgp-empty-desc">
-        {t("photoGalleryPage.emptyHint")}
+        {unavailable
+          ? t("photoGalleryPage.unavailableHint")
+          : t("photoGalleryPage.emptyHint")}
       </div>
     </div>
   );

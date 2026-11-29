@@ -28,4 +28,10 @@ public interface TourGalleryPort {
      * 어댑터가 호출 가능한 상태인지 (serviceKey 설정 여부).
      */
     boolean isConfigured();
+
+    /**
+     * 관광공사 일일 호출 한도(429)로 신규 조회를 잠시 멈춘 상태.
+     * 캐시가 있으면 그 목록을 그대로 쓰고, 없으면 빈 목록과 함께 이 신호를 올린다.
+     */
+    boolean isUpstreamQuotaLimited();
 }

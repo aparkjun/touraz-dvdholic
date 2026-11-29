@@ -11,4 +11,7 @@ public interface GetTourGalleriesUseCase {
     List<TourGallery> byKeyword(String keyword, int limit);
 
     List<TourGallery> all(int limit);
+
+    /** 관광공사 갤러리 일일 한도로 신규 조회를 멈춘 상태인지. */
+    boolean upstreamQuotaLimited();
 }

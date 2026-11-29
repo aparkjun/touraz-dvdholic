@@ -30,6 +30,11 @@ public class TourGalleryService implements GetTourGalleriesUseCase {
         return tourGalleryPort.fetchAll(sanitize(limit));
     }
 
+    @Override
+    public boolean upstreamQuotaLimited() {
+        return tourGalleryPort.isUpstreamQuotaLimited();
+    }
+
     /**
      * limit <= 0 → "전체 반환" 의미로 해석 (포트 레벨에서도 limit<=0 이면 자르지 않음).
      * 그 외에는 MAX_LIMIT 으로 상한만 맞춰준다.

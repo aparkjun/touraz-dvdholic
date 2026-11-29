@@ -43,6 +43,9 @@ public class TourGalleryController {
             body = getTourGalleriesUseCase.all(limit).stream()
                     .map(TourGalleryResponse::from).toList();
         }
+        if (body.isEmpty() && getTourGalleriesUseCase.upstreamQuotaLimited()) {
+            return new NetplixApiResponse<>(true, "UPSTREAM_QUOTA", null, body);
+        }
         return NetplixApiResponse.ok(body);
     }
 }
