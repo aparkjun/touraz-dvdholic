@@ -214,7 +214,7 @@ export default function FilmScenicPage() {
           <PhotoGalleryStrip
             key={areaCode ?? 'all'}
             areaCode={areaCode}
-            limit={20}
+            limit={0}
             title={stripTitle}
           />
         </motion.section>
