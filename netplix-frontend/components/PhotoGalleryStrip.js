@@ -345,22 +345,6 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
         .pgs-full-close {
           right: max(12px, env(safe-area-inset-right, 0px));
         }
-        .pgs-screen-index {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 12px;
-          margin: 16px 0 0;
-          font-size: 11px;
-          letter-spacing: 0.24em;
-          color: rgba(226,232,240,0.62);
-          font-variant-numeric: tabular-nums;
-        }
-        .pgs-screen-rule {
-          width: 32px;
-          height: 1px;
-          background: rgba(251,191,36,0.5);
-        }
         .pgs-screen-info {
           position: fixed;
           left: 0;
@@ -469,11 +453,6 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
                     />
                   </button>
                 </div>
-                <p className="pgs-screen-index" aria-hidden="true">
-                  <span>{String(idx + 1).padStart(2, '0')}</span>
-                  <span className="pgs-screen-rule" />
-                  <span>{String(photos.length).padStart(2, '0')}</span>
-                </p>
               </article>
               );
             })

@@ -129,10 +129,11 @@ export default function FilmScenicPage() {
           transition={{ delay: 0.12, duration: 0.4 }}
           style={{ marginBottom: 18 }}
         >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#94a3b8', marginBottom: 10, letterSpacing: '0.06em' }}>
-            {t('filmScenic.areaLabel', '지역 필터')}
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+          <div
+            role="group"
+            aria-label={t('filmScenic.areaLabel', '지역 필터')}
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}
+          >
             {AREA_CHIPS.map((a) => {
               const active = areaCode === a.code;
               return (
