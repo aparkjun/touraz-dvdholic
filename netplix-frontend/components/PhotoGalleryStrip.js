@@ -25,6 +25,7 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(null);
   const [infoId, setInfoId] = useState(null);
+  const [fullInfo, setFullInfo] = useState(false);
   const isScreen = layout === 'screen';
 
   // 가로 스트립 윈도잉: 처음 일부만 그리고, 끝까지 스크롤하면 더 그린다.
@@ -50,6 +51,20 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
   // 라이트박스가 열린 상태에서 브라우저/모바일 "뒤로 가기" 가 페이지 이동이 아닌
   // 라이트박스 닫기로 동작하도록 history 항목을 관리한다.
   useBackButtonClose(!!activePhoto, () => setActivePhoto(null));
+
+  useEffect(() => {
+    if (!isScreen || !activePhoto) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') setActivePhoto(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isScreen, activePhoto]);
 
   useEffect(() => {
     if (zoom <= 1.001) setPan({ x: 0, y: 0 });
@@ -278,6 +293,16 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
             0 1px 0 rgba(255,255,255,0.06) inset,
             0 28px 64px rgba(0,0,0,0.42);
         }
+        .pgs-screen-open {
+          display: block;
+          width: 100%;
+          height: 100%;
+          padding: 0;
+          border: 0;
+          border-radius: 8px;
+          background: transparent;
+          cursor: zoom-in;
+        }
         .pgs-screen-mat img {
           width: 100%;
           height: 100%;
@@ -285,6 +310,51 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
           display: block;
           border-radius: 8px;
           background: #070709;
+          pointer-events: none;
+        }
+        .pgs-full {
+          position: fixed;
+          inset: 0;
+          z-index: 2000;
+          background: #000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: zoom-out;
+        }
+        .pgs-full img {
+          max-width: 100%;
+          max-height: 100%;
+          object-fit: contain;
+          cursor: default;
+        }
+        .pgs-full-close,
+        .pgs-full-more {
+          position: absolute;
+          top: max(12px, env(safe-area-inset-top, 0px));
+          z-index: 2;
+          width: 44px;
+          height: 44px;
+          border-radius: 22px;
+          border: 1px solid rgba(255,255,255,0.28);
+          background: rgba(10,10,15,0.72);
+          color: #fff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          backdrop-filter: blur(10px);
+        }
+        .pgs-full-close {
+          right: max(12px, env(safe-area-inset-right, 0px));
+        }
+        .pgs-full-more {
+          right: calc(max(12px, env(safe-area-inset-right, 0px)) + 56px);
+        }
+        .pgs-full-more.is-on {
+          background: rgba(255,255,255,0.94);
+          color: #111;
+          border-color: rgba(255,255,255,0.94);
         }
         .pgs-screen-index {
           display: flex;
@@ -416,15 +486,25 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
               return (
               <article key={slideId} className="pgs-screen-slide">
                 <div className="pgs-screen-mat">
-                  <FastImg
-                    src={p.imageUrl || p.thumbnailUrl}
-                    fallbackSrc={p.thumbnailUrl}
-                    mode="full"
-                    alt={p.title || '관광 사진'}
-                    draggable={false}
-                    onContextMenu={(e) => e.preventDefault()}
-                    onDragStart={(e) => e.preventDefault()}
-                  />
+                  <button
+                    type="button"
+                    className="pgs-screen-open"
+                    aria-label={`${p.title || '관광 사진'} 전체 화면`}
+                    onClick={() => {
+                      setFullInfo(false);
+                      setActivePhoto(p);
+                    }}
+                  >
+                    <FastImg
+                      src={p.imageUrl || p.thumbnailUrl}
+                      fallbackSrc={p.thumbnailUrl}
+                      mode="full"
+                      alt=""
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onDragStart={(e) => e.preventDefault()}
+                    />
+                  </button>
                   <button
                     type="button"
                     className={`pgs-screen-more${infoOpen ? ' is-on' : ''}`}
@@ -536,7 +616,71 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
       </div>
 
       <AnimatePresence>
-        {activePhoto && (
+        {activePhoto && isScreen && (
+          <motion.div
+            key="fullscreen"
+            className="pgs-full"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setActivePhoto(null);
+            }}
+          >
+            <img
+              src={activePhoto.imageUrl || activePhoto.thumbnailUrl}
+              alt={activePhoto.title || '관광 사진'}
+              draggable={false}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onClick={(e) => e.stopPropagation()}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+            />
+            <button
+              type="button"
+              className={`pgs-full-more${fullInfo ? ' is-on' : ''}`}
+              aria-label={fullInfo ? '설명 닫기' : '설명'}
+              aria-pressed={fullInfo}
+              onClick={(e) => {
+                e.stopPropagation();
+                setFullInfo((open) => !open);
+              }}
+            >
+              <MoreHorizontal size={20} />
+            </button>
+            <button
+              type="button"
+              className="pgs-full-close"
+              aria-label="닫기"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActivePhoto(null);
+              }}
+            >
+              <X size={20} />
+            </button>
+            <AnimatePresence>
+              {fullInfo && (
+                <motion.div
+                  key="full-info"
+                  className="pgs-screen-info"
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 18 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="pgs-screen-caption">
+                    <PhotoInfo photo={activePhoto} />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+        {activePhoto && !isScreen && (
           <motion.div
             key="lightbox"
             initial={{ opacity: 0 }}
