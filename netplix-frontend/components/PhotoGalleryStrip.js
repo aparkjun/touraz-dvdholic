@@ -229,6 +229,18 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
 
   return (
     <section style={{ marginTop: 32, marginBottom: 24 }}>
+      <style>{`
+        .pgs-card img {
+          transition: transform 0.18s ease-out;
+          transform: scale(1);
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .pgs-card:hover img,
+          .pgs-card:focus-visible img {
+            transform: scale(1.18);
+          }
+        }
+      `}</style>
       <div
         style={{
           display: 'flex',
@@ -294,7 +306,7 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.35) }}
-                whileHover={{ scale: 1.03 }}
+                className="pgs-card"
                 style={{
                   flex: '0 0 auto',
                   width: 200,

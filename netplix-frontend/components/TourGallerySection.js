@@ -1355,7 +1355,6 @@ const cssBlock = `
   contain-intrinsic-size: 220px 260px;
 }
 .tg-card:hover {
-  transform: translateY(-2px) scale(1.01);
   border-color: rgba(255, 255, 255, 0.16);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
@@ -1377,6 +1376,14 @@ const cssBlock = `
   height: 100%;
   object-fit: cover;
   display: block;
+  transform: scale(1);
+  transition: transform 0.18s ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tg-card:hover .tg-img img,
+  .tg-card:focus-visible .tg-img img {
+    transform: scale(1.18);
+  }
 }
 .tg-weather {
   position: absolute;

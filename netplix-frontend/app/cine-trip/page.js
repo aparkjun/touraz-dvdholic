@@ -582,7 +582,7 @@ function MovieCard({ item, index, eager = false }) {
         borderRadius: 16,
         overflow: 'hidden',
         border: '1px solid rgba(255, 255, 255, 0.05)',
-        transition: 'all 0.3s ease',
+        transition: 'transform 0.18s ease-out, box-shadow 0.18s ease-out',
         transform: isHovered ? 'translateY(-8px)' : 'translateY(0)',
         boxShadow: isHovered
           ? '0 20px 40px rgba(168, 85, 247, 0.3), 0 0 20px rgba(236, 72, 153, 0.2)'
@@ -613,8 +613,8 @@ function MovieCard({ item, index, eager = false }) {
             width: '100%',
             height: '100%',
             objectFit: 'cover',
-            transition: 'transform 0.3s ease',
-            transform: isHovered ? 'scale(1.08)' : 'scale(1)',
+            transition: 'transform 0.18s ease-out',
+            transform: isHovered ? 'scale(1.18)' : 'scale(1)',
             // 네이티브 이미지 드래그가 부모의 스와이프 드래그를 가로채는 문제 방지.
             // 이미지에 pointer-events: none 을 걸면 모든 포인터는 부모(카드)로 전달되어
             // useDragScrollAll 훅이 정상적으로 가로 스크롤을 처리.
