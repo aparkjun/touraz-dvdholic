@@ -160,6 +160,68 @@ const REGION_SHORTCUTS = [
  *
  * 백엔드가 1차 정규화하지만, 캐시된 옛 응답/직접 호출에도 대비해 동일 로직을 둔다.
  */
+const BURST_BITS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+function nearbyBurstPieces(label) {
+  const chars = Array.from(label);
+  const mid = (chars.length - 1) / 2 || 1;
+  return chars.map((ch, i) => {
+    const t = (i - mid) / mid;
+    return {
+      ch,
+      dx: Math.round(t * 128),
+      dy: Math.round(-58 - Math.abs(t) * 40 + (i % 2 ? 26 : -16)),
+      rot: Math.round(t * 28 + (i % 2 ? 12 : -12)),
+    };
+  });
+}
+
+function spawnNearbyBurst(el, label) {
+  if (!el || typeof document === "undefined") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const r = el.getBoundingClientRect();
+  const root = document.createElement("div");
+  root.className = "cmp-burst";
+  root.style.top = `${r.top}px`;
+  root.style.left = `${r.left}px`;
+  root.style.width = `${r.width}px`;
+  root.style.height = `${r.height}px`;
+
+  const pill = document.createElement("span");
+  pill.className = "cmp-burst-pill";
+  const ring = document.createElement("span");
+  ring.className = "cmp-burst-ring";
+  const face = document.createElement("span");
+  face.className = "cmp-burst-face";
+  const icon = document.createElement("span");
+  icon.className = "cmp-burst-icon";
+  const svg = el.querySelector("svg");
+  if (svg) icon.appendChild(svg.cloneNode(true));
+  const text = document.createElement("span");
+  text.className = "cmp-burst-text";
+  nearbyBurstPieces(label).forEach((piece) => {
+    const ch = document.createElement("span");
+    ch.className = "cmp-burst-ch";
+    ch.style.setProperty("--dx", `${piece.dx}px`);
+    ch.style.setProperty("--dy", `${piece.dy}px`);
+    ch.style.setProperty("--rot", `${piece.rot}deg`);
+    ch.textContent = piece.ch === " " ? "\u00a0" : piece.ch;
+    text.appendChild(ch);
+  });
+  face.append(icon, text);
+  root.append(pill, ring, face);
+  BURST_BITS.forEach((angle, i) => {
+    const bit = document.createElement("span");
+    bit.className = "cmp-burst-bit";
+    bit.style.setProperty("--a", `${angle}deg`);
+    bit.style.setProperty("--d", `${64 + (i % 3) * 22}px`);
+    root.appendChild(bit);
+  });
+  document.body.appendChild(root);
+  el.classList.add("cmp-nearby-btn-pop");
+  window.setTimeout(() => root.remove(), 520);
+}
+
 function sanitizeHomepageUrl(raw) {
   if (raw == null) return null;
   let s = String(raw).trim();
@@ -392,6 +454,8 @@ function CampingInner() {
     setNearbyError(t("camping.locationUnavailable"));
   }, [fetchNearby, radiusKm, t]);
 
+  const nearbyBtnRef = useRef(null);
+
   const handleNearby = useCallback(async () => {
     setNearbyLoading(true);
     setNearbyMode(true);
@@ -410,6 +474,11 @@ function CampingInner() {
       fallbackToIp();
     }
   }, [fallbackToIp, fetchNearby, radiusKm, router, t]);
+
+  const onNearbyPress = () => {
+    spawnNearbyBurst(nearbyBtnRef.current, t("camping.findNearbyBtn"));
+    handleNearby();
+  };
 
   // URL ?nearby=true 자동 진입 (햄버거 메뉴 링크 대응)
   // 캐시 hit + nearbyMode 인 경우 GPS/API 재요청을 생략하고 직전 결과를 그대로 보여준다.
@@ -507,8 +576,9 @@ function CampingInner() {
           </form>
 
           <button
+            ref={nearbyBtnRef}
             type="button"
-            onClick={handleNearby}
+            onClick={onNearbyPress}
             disabled={nearbyLoading}
             className={`cmp-nearby-btn ${nearbyMode ? "cmp-nearby-btn-active" : ""}`}
           >
@@ -1066,6 +1136,94 @@ const cssBlock = `
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 .cmp-nearby-btn:disabled { cursor: wait; opacity: 0.85; }
+.cmp-nearby-btn-pop { animation: cmp-nearby-pop 0.4s cubic-bezier(0.2, 0.85, 0.25, 1); }
+.cmp-nearby-btn-pop:disabled { opacity: 1; }
+@keyframes cmp-nearby-pop {
+  0% { transform: scale(1) rotate(0deg); }
+  28% { transform: scale(1.18) rotate(-2deg); }
+  54% { transform: scale(0.9) rotate(1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.cmp-burst {
+  position: fixed;
+  z-index: 120;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cmp-burst-pill,
+.cmp-burst-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+}
+.cmp-burst-pill {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.2) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.12) 100%),
+    #ffe56a;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  animation: cmp-burst-pill 0.4s cubic-bezier(0.12, 0.8, 0.2, 1) forwards;
+}
+.cmp-burst-ring {
+  inset: -3px;
+  border: 3px solid rgba(255, 248, 196, 0.95);
+  animation: cmp-burst-ring 0.36s ease-out forwards;
+}
+.cmp-burst-face {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #854d0e;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+.cmp-burst-icon { animation: cmp-burst-icon 0.34s ease-out forwards; }
+.cmp-burst-ch {
+  display: inline-block;
+  animation: cmp-burst-ch 0.42s cubic-bezier(0.1, 0.75, 0.2, 1) forwards;
+}
+.cmp-burst-bit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4px 0 0 -4px;
+  border-radius: 2px;
+  background: #fff6c2;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+  animation: cmp-burst-bit 0.34s ease-out forwards;
+}
+@keyframes cmp-burst-pill {
+  0% { transform: scale(1); opacity: 1; filter: brightness(1); }
+  18% { transform: scale(1.26); opacity: 1; filter: brightness(1.7); }
+  72% { transform: scale(1.46); opacity: 0.45; filter: brightness(1.15); }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes cmp-burst-ring {
+  0% { transform: scale(0.86); opacity: 1; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+@keyframes cmp-burst-icon {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  16% { transform: scale(1.7) rotate(-12deg); opacity: 1; }
+  72% { transform: translate(-46px, -54px) scale(1) rotate(-22deg); opacity: 1; }
+  100% { transform: translate(-46px, -54px) scale(0.8) rotate(-26deg); opacity: 0; }
+}
+@keyframes cmp-burst-ch {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  16% { transform: translate(0, -10px) scale(1.8) rotate(0deg); opacity: 1; }
+  70% { transform: translate(var(--dx), var(--dy)) scale(1.15) rotate(var(--rot)); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.95) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes cmp-burst-bit {
+  0% { transform: rotate(var(--a)) translateX(8px) scale(0.5); opacity: 1; }
+  70% { transform: rotate(var(--a)) translateX(var(--d)) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(var(--d)) scale(0.7); opacity: 0; }
+}
 
 .cmp-chips {
   margin-top: 14px;
@@ -1265,6 +1423,8 @@ const cssBlock = `
 @media (prefers-reduced-motion: reduce) {
   .cmp-card-pop, .cmp-img img { transition: none; animation: none; }
   .cmp-card:hover .cmp-card-pop, .cmp-card:hover .cmp-img img { transform: none; animation: none; }
+  .cmp-burst { display: none; }
+  .cmp-nearby-btn-pop { animation: none; }
 }
 .cmp-sk-img, .cmp-sk-line {
   background: linear-gradient(90deg, #202320 0%, #2c302d 50%, #202320 100%);
