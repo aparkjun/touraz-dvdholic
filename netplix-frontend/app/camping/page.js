@@ -38,8 +38,6 @@ import {
   Tent,
   Search,
   LocateFixed,
-  Navigation,
-  X,
   MapPin,
   Phone,
   List as ListIcon,
@@ -422,6 +420,8 @@ function CampingInner() {
   // 캐시 hit 이면 loading=false 로 초기 진입(스켈레톤 우회), 그 외에는 평소대로 true.
   const [loading, setLoading] = useState(!cacheHit);
   const [errored, setErrored] = useState(false);
+  const [quotaLimited, setQuotaLimited] = useState(false);
+  const [listReload, setListReload] = useState(0);
   const [searchInput, setSearchInput] = useState(initialKeyword);
   const [keyword, setKeyword] = useState(initialKeyword);
 
@@ -430,8 +430,6 @@ function CampingInner() {
   const [userPos, setUserPos] = useState(null);
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState("");
-  const [nearbyCity, setNearbyCity] = useState("");
-  const [locSource, setLocSource] = useState("");
 
   // 무한스크롤
   const [visibleCount, setVisibleCount] = useState(
@@ -497,6 +495,13 @@ function CampingInner() {
         setErrored(false);
         const res = await axios.get(`${base}${sep}limit=${PAGE_SIZE}`);
         if (cancelled) return;
+        if (res?.data?.code === "UPSTREAM_QUOTA") {
+          setQuotaLimited(true);
+          setErrored(true);
+          setSites([]);
+          return;
+        }
+        setQuotaLimited(false);
         const data = Array.isArray(res?.data?.data) ? res.data.data : [];
         setSites(data);
         setVisibleCount(Math.min(PAGE_SIZE, data.length));
@@ -536,13 +541,16 @@ function CampingInner() {
       }
     })();
     return () => { cancelled = true; };
-  }, [keyword, nearbyMode]);
+  }, [keyword, nearbyMode, listReload]);
 
   const applyKeyword = useCallback((next) => {
     const v = (next || "").trim();
     setKeyword(v);
     setSearchInput(v);
     setNearbyMode(false);
+    setNearbyError("");
+    setUserPos(null);
+    setListReload((n) => n + 1);
     const qs = v ? `?q=${encodeURIComponent(v)}` : "";
     router.replace(`/camping${qs}`);
   }, [router]);
@@ -564,9 +572,14 @@ function CampingInner() {
   const fetchNearby = useCallback(async (lat, lon) => {
     setNearbyLoading(true);
     setNearbyError("");
-    setNearbyCity("");
     try {
       const res = await axios.get(`/api/v1/camping`, { params: { limit: 0 } });
+      if (res?.data?.code === "UPSTREAM_QUOTA") {
+        setQuotaLimited(true);
+        setErrored(true);
+        setSites([]);
+        return;
+      }
       const data = Array.isArray(res?.data?.data) ? res.data.data : [];
       const ranked = rankCampsitesByDistance(data, lat, lon);
       let picked = null;
@@ -577,8 +590,7 @@ function CampingInner() {
         picked = null;
       }
       if (!picked) picked = nearestCityCampsites(ranked);
-      const { sites: nearestCity, label } = picked;
-      setNearbyCity(label);
+      const nearestCity = picked.sites;
       setSites(nearestCity);
       setVisibleCount(Math.min(PAGE_SIZE, nearestCity.length));
       writeListCache({
@@ -602,7 +614,6 @@ function CampingInner() {
       if (!res.ok) throw new Error("ip fallback");
       const d = await res.json();
       if (d.latitude && d.longitude) {
-        setLocSource(t("camping.ipLocation"));
         setUserPos({ lat: d.latitude, lon: d.longitude });
         fetchNearby(d.latitude, d.longitude);
         return;
@@ -618,20 +629,18 @@ function CampingInner() {
     setNearbyLoading(true);
     setNearbyMode(true);
     setNearbyError("");
-    setLocSource("");
     setKeyword("");
     setSearchInput("");
     router.replace(`/camping?nearby=true`);
 
     try {
       const { lat, lon } = await getDeviceLocation({ timeout: 15000 });
-      setLocSource(t("camping.gpsLocation"));
       setUserPos({ lat, lon });
       fetchNearby(lat, lon);
     } catch (_) {
       fallbackToIp();
     }
-  }, [fallbackToIp, fetchNearby, router, t]);
+  }, [fallbackToIp, fetchNearby, router]);
 
   const onNearbyPress = () => {
     spawnNearbyBurst(nearbyBtnRef.current, t("camping.findNearbyBtn"));
@@ -652,16 +661,6 @@ function CampingInner() {
       handleNearby();
     }
   }, [mounted, searchParams, handleNearby]);
-
-  const exitNearby = () => {
-    setNearbyMode(false);
-    setUserPos(null);
-    setNearbyError("");
-    setNearbyCity("");
-    setLocSource("");
-    router.replace(`/camping`);
-    setKeyword("");
-  };
 
   // 무한스크롤 센티넬 관측 (리스트 모드에서만)
   useEffect(() => {
@@ -695,9 +694,9 @@ function CampingInner() {
   );
 
   const headerCountLabel = useMemo(() => {
-    if (loading || nearbyLoading) return null;
+    if (loading || nearbyLoading || errored) return null;
     return t("camping.totalCount", { count: sites.length });
-  }, [loading, nearbyLoading, sites.length, t]);
+  }, [loading, nearbyLoading, errored, sites.length, t]);
 
   return (
     <div className="cmp-root">
@@ -765,25 +764,7 @@ function CampingInner() {
         </div>
       </header>
 
-      {/* 주변 모드 패널 */}
-      {nearbyMode && (
-        <div className="cmp-nearby-panel">
-          <div className="cmp-nearby-top">
-            <div className="cmp-nearby-info">
-              <Navigation size={14} />
-              <span>{t("camping.myLocationSearch")}</span>
-              {locSource && <span className="cmp-nearby-src">({locSource})</span>}
-              {nearbyCity && (
-                <span className="cmp-nearby-src">{t("camping.nearbyCity", { city: nearbyCity })}</span>
-              )}
-            </div>
-            <button type="button" onClick={exitNearby} className="cmp-nearby-close" aria-label={t("camping.exit")}>
-              <X size={16} />
-            </button>
-          </div>
-          {nearbyError && <div className="cmp-nearby-error">{nearbyError}</div>}
-        </div>
-      )}
+      {nearbyError && <div className="cmp-nearby-error">{nearbyError}</div>}
 
       {/* 뷰 모드 + 총 개수 */}
       <div className="cmp-toolbar">
@@ -863,7 +844,11 @@ function CampingInner() {
                 ))}
               </div>
             ) : errored ? (
-              <EmptyState icon="⚠️" title={t("camping.error")} desc={t("camping.errorHint")} />
+              <EmptyState
+                icon="⛺"
+                title={quotaLimited ? t("camping.upstreamQuota") : t("camping.error")}
+                desc={quotaLimited ? t("camping.upstreamQuotaHint") : t("camping.errorHint")}
+              />
             ) : sites.length === 0 ? (
               <EmptyState
                 icon="⛺"
@@ -1503,22 +1488,25 @@ const cssBlock = `
   background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 70'><path fill='%23ffffff' d='M0 18L0 48Q40 60 86 14Q70 24 36 26Q14 26 0 18Z'/></svg>") center / 100% 100% no-repeat;
   pointer-events: none;
 }
-.cmp-chip:hover,
-.cmp-chip-active {
+.cmp-chip:hover {
   background: #ffffff;
   color: #111111;
 }
-
-.cmp-nearby-panel {
-  max-width: 1200px; margin: 16px auto 0; padding: 12px 16px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
+.cmp-chip-active,
+.cmp-chip-active:hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.22) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.16) 100%),
+    #ffb0e0;
+  color: #111111;
 }
-.cmp-nearby-top { display: flex; justify-content: space-between; align-items: center; }
-.cmp-nearby-info { display: flex; align-items: center; gap: 6px; color: #14532d; font-weight: 700; font-size: 0.9rem; }
-.cmp-nearby-src { font-size: 0.72rem; color: #4b5563; font-weight: 400; }
-.cmp-nearby-close { background: none; border: none; color: #374151; cursor: pointer; padding: 4px; }
+.cmp-chip-active::after {
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 70'><path fill='%23ffb0e0' d='M0 18L0 48Q40 60 86 14Q70 24 36 26Q14 26 0 18Z'/></svg>") center / 100% 100% no-repeat;
+}
+
+.cmp-nearby-error {
+  max-width: 1200px; margin: 16px auto 0; padding: 0 16px;
+  color: #e11d48; font-size: 0.82rem;
+}
 .cmp-nearby-radius {
   display: flex; flex-wrap: wrap; align-items: center;
   gap: 8px; margin-top: 10px;
@@ -1535,8 +1523,6 @@ const cssBlock = `
   background: linear-gradient(135deg, #16a34a, #0ea5e9);
   color: #fff; border-color: transparent;
 }
-.cmp-nearby-error { margin-top: 8px; color: #e11d48; font-size: 0.82rem; }
-
 .cmp-toolbar {
   max-width: 1200px; margin: 16px auto 0;
   padding: 0 16px;

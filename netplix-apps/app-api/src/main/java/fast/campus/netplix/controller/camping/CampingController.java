@@ -41,6 +41,9 @@ public class CampingController {
             @RequestParam(defaultValue = "24") int limit) {
         List<CampingSiteResponse> body = useCase.all(limit).stream()
                 .map(CampingSiteResponse::from).toList();
+        if (body.isEmpty() && useCase.upstreamQuotaLimited()) {
+            return new NetplixApiResponse<>(true, "UPSTREAM_QUOTA", null, body);
+        }
         return NetplixApiResponse.ok(body);
     }
 
@@ -61,6 +64,9 @@ public class CampingController {
             @RequestParam(defaultValue = "24") int limit) {
         List<CampingSiteResponse> body = useCase.byKeyword(q, limit).stream()
                 .map(CampingSiteResponse::from).toList();
+        if (body.isEmpty() && useCase.upstreamQuotaLimited()) {
+            return new NetplixApiResponse<>(true, "UPSTREAM_QUOTA", null, body);
+        }
         return NetplixApiResponse.ok(body);
     }
 

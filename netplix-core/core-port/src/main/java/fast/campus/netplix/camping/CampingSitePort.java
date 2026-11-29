@@ -52,4 +52,7 @@ public interface CampingSitePort {
 
     /** 어댑터 호출 가능 여부 (serviceKey 설정 여부). */
     boolean isConfigured();
+
+    /** 고캠핑 일일 호출 한도를 넘긴 직후. 이 동안 새 호출을 멈춘다. */
+    boolean isUpstreamQuotaLimited();
 }

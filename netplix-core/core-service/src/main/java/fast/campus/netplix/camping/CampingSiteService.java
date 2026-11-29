@@ -54,6 +54,11 @@ public class CampingSiteService implements GetCampingSitesUseCase {
         return campingSitePort.fetchImages(contentId.trim());
     }
 
+    @Override
+    public boolean upstreamQuotaLimited() {
+        return campingSitePort.isUpstreamQuotaLimited();
+    }
+
     private int sanitize(int limit) {
         if (limit <= 0) return 0;
         return Math.min(limit, MAX_LIMIT);

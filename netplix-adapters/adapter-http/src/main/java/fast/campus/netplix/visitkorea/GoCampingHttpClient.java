@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -82,6 +83,9 @@ public class GoCampingHttpClient implements CampingSitePort {
     @Value("${visitkorea.camping.cache-minutes:1440}")
     private long cacheMinutes;
 
+    /** 일일 한도(429) 이후 이 시각까지 새 호출을 멈춘다. 자정 직후 다시 시도할 수 있게 40분만 쉰다. */
+    private volatile long quotaBackoffUntilEpochMs = 0L;
+
     private final Map<String, CacheSnapshot> cache = new ConcurrentHashMap<>();
     /** contentId → 이미지 URL 리스트 캐시 (24h TTL, 최대 256건 LRU 근사). */
     private final Map<String, ImageSnapshot> imageCache = new ConcurrentHashMap<>();
@@ -91,6 +95,24 @@ public class GoCampingHttpClient implements CampingSitePort {
     public boolean isConfigured() {
         return serviceKey != null && !serviceKey.isBlank()
                 && basedUrl != null && !basedUrl.isBlank();
+    }
+
+    @Override
+    public boolean isUpstreamQuotaLimited() {
+        return System.currentTimeMillis() < quotaBackoffUntilEpochMs;
+    }
+
+    private void markQuotaLimited(String reason) {
+        long until = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(40);
+        if (quotaBackoffUntilEpochMs >= until - TimeUnit.MINUTES.toMillis(1)) return;
+        quotaBackoffUntilEpochMs = until;
+        log.warn("[CAMPING] 일일 호출 한도 초과 — 40분 동안 새 호출을 멈춥니다. reason={}", reason);
+    }
+
+    private static boolean looksLikeQuota(String message) {
+        if (message == null || message.isBlank()) return false;
+        return message.contains("429")
+                || message.contains("LIMITED_NUMBER_OF_SERVICE_REQUESTS");
     }
 
     @PostConstruct
@@ -116,15 +138,19 @@ public class GoCampingHttpClient implements CampingSitePort {
         if (!isConfigured()) return List.of();
         CacheSnapshot snap = cache.get(ALL_KEY);
 
-        // 캐시 완전/신선 → 즉시 반환
-        if (snap != null && !snap.partial && !isStale(snap)) {
+        // 캐시 완전/신선 → 즉시 반환. 빈 캐시는 성공으로 보지 않는다.
+        if (snap != null && !snap.sites.isEmpty() && !snap.partial && !isStale(snap)) {
             return take(snap.sites, limit);
         }
 
-        // 캐시 없음: 1페이지만 동기 로드하고 나머지는 백그라운드에서 적재
-        if (snap == null) {
+        if (isUpstreamQuotaLimited()) {
+            return snap == null ? List.of() : take(snap.sites, limit);
+        }
+
+        // 캐시가 없거나 비어 있으면 1페이지를 지금 받는다. 실패를 빈 성공으로 저장하지 않는다.
+        if (snap == null || snap.sites.isEmpty()) {
             PageResult first = requestPage(basedUrl, Map.of(), 1);
-            if (first == null) return List.of();
+            if (first == null || first.items.isEmpty()) return List.of();
             List<CampingSite> partial = Collections.unmodifiableList(new ArrayList<>(first.items));
             boolean needMore = first.totalCount > partial.size();
             cache.put(ALL_KEY, new CacheSnapshot(partial, Instant.now().toEpochMilli(), needMore));
@@ -347,8 +373,9 @@ public class GoCampingHttpClient implements CampingSitePort {
     }
 
     private synchronized void refreshAll() {
+        if (isUpstreamQuotaLimited()) return;
         List<CampingSite> sites = requestAllPages(basedUrl, Map.of(), MAX_PAGES_ALL);
-        if (sites == null) {
+        if (sites == null || sites.isEmpty()) {
             log.warn("[CAMPING] 전체 로드 실패 - 캐시 유지");
             return;
         }
@@ -409,6 +436,7 @@ public class GoCampingHttpClient implements CampingSitePort {
     }
 
     private PageResult requestPage(String baseUrl, Map<String, String> extraParams, int pageNo, int rows) {
+        if (isUpstreamQuotaLimited()) return null;
         String url = buildUrl(baseUrl, extraParams, pageNo, rows);
         String raw;
         String urlForLog = url.replaceAll("serviceKey=[^&]+", "serviceKey=***");
@@ -418,6 +446,7 @@ public class GoCampingHttpClient implements CampingSitePort {
             URI uri = URI.create(url);
             raw = httpClient.requestUri(uri, HttpMethod.GET, headers);
         } catch (Exception ex) {
+            if (looksLikeQuota(ex.getMessage())) markQuotaLimited(ex.getMessage());
             log.error("[CAMPING] 호출 실패 page={} url={} err={}", pageNo, urlForLog, ex.getMessage());
             return null;
         }
