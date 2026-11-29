@@ -868,6 +868,39 @@ function normalizeGalleryImageUrl(url) {
   return fullImageUrl(url);
 }
 
+/** "현재 날씨"처럼 글자마다 커졌다 진해졌다가 원래로 돌아온다. */
+function WeatherPulseLabel({ text }) {
+  const chars = Array.from(text || "");
+  const count = chars.filter((ch) => !/\s/.test(ch)).length || 1;
+  const duration = Math.max(2.2, count * 0.46);
+  const step = duration / count;
+  let visible = 0;
+  return (
+    <span className="tg-lb-weather-text">
+      {chars.map((ch, i) => {
+        if (/\s/.test(ch)) {
+          return (
+            <span key={i} className="tg-lb-weather-sp">
+              {"\u00A0"}
+            </span>
+          );
+        }
+        const delay = visible * step;
+        visible += 1;
+        return (
+          <span
+            key={i}
+            className="tg-lb-weather-ch"
+            style={{ animationDelay: `${delay}s`, animationDuration: `${duration}s` }}
+          >
+            {ch}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function Lightbox({
   item,
   index = 0,
@@ -1307,11 +1340,12 @@ function Lightbox({
                 <RegionWeatherGlyph
                   regionCode={weatherRegionCode}
                   areaName={item.photoLocation}
-                  size={18}
+                  size={30}
                   variant="default"
                   eager
+                  animated
                 />
-                <span>{t("tourGallery.localWeather", "현재 날씨")}</span>
+                <WeatherPulseLabel text={t("tourGallery.localWeather", "현재 날씨")} />
               </span>
             )}
           </div>
@@ -1813,7 +1847,50 @@ const cssBlock = `
 }
 .tg-lb-action--weather {
   cursor: default;
-  color: #d7e7ff;
+  color: #ffb020;
+  background: rgba(255, 176, 32, 0.14);
+  border-color: rgba(255, 196, 64, 0.55);
+}
+.tg-lb-weather-text {
+  display: inline-flex;
+  align-items: baseline;
+}
+.tg-lb-weather-ch {
+  display: inline-block;
+  transform-origin: 50% 70%;
+  font-weight: 500;
+  font-synthesis: weight;
+  color: #ffb020;
+  animation: tg-weather-emph 2.2s ease-in-out infinite;
+}
+.tg-lb-weather-sp {
+  display: inline-block;
+  width: 0.35em;
+}
+@keyframes tg-weather-emph {
+  0%, 16%, 100% {
+    transform: scale(1);
+    font-weight: 500;
+    color: #ffb020;
+    text-shadow: none;
+  }
+  7% {
+    transform: scale(1.38);
+    font-weight: 900;
+    color: #ffe08a;
+    text-shadow:
+      0.7px 0 0 currentColor,
+      -0.7px 0 0 currentColor,
+      0 0.45px 0 currentColor,
+      0 -0.35px 0 currentColor;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-lb-weather-ch {
+    animation: none;
+    font-weight: 800;
+    color: #ffc44d;
+  }
 }
 .tg-lb-fallback {
   width: min(92vw, 720px);

@@ -10,6 +10,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Cloud,
   CloudDrizzle,
+  CloudFog,
+  CloudHail,
   CloudLightning,
   CloudRain,
   CloudSnow,
@@ -150,6 +152,32 @@ export function prefetchRegionWeatherGlyphs(regionCodes, t) {
 
 const FALLBACK_PICK = { Icon: Cloud, tmp: null, stateLabel: null };
 
+/** 라이트박스용. 정적 선 아이콘 대신 같은 하늘 상태의 루프 GIF. */
+const WEATHER_GIF = {
+  sun: '/icons/weather/sun.gif',
+  cloudSun: '/icons/weather/cloud-sun.gif',
+  cloud: '/icons/weather/cloud.gif',
+  fog: '/icons/weather/fog.gif',
+  rain: '/icons/weather/rain.gif',
+  drizzle: '/icons/weather/drizzle.gif',
+  snow: '/icons/weather/snow.gif',
+  hail: '/icons/weather/hail.gif',
+  storm: '/icons/weather/storm.gif',
+};
+
+function weatherGifForIcon(Icon) {
+  if (Icon === Sun) return WEATHER_GIF.sun;
+  if (Icon === CloudSun) return WEATHER_GIF.cloudSun;
+  if (Icon === Cloud) return WEATHER_GIF.cloud;
+  if (Icon === CloudFog) return WEATHER_GIF.fog;
+  if (Icon === CloudRain) return WEATHER_GIF.rain;
+  if (Icon === CloudDrizzle) return WEATHER_GIF.drizzle;
+  if (Icon === CloudSnow) return WEATHER_GIF.snow;
+  if (Icon === CloudHail) return WEATHER_GIF.hail;
+  if (Icon === CloudLightning) return WEATHER_GIF.storm;
+  return WEATHER_GIF.cloudSun;
+}
+
 function derivePickFromPayload(d, t) {
   if (d == null || typeof d !== 'object') return FALLBACK_PICK;
   const built = buildWeatherGlyphPickFromPayload(d, { maxSlots: 12, t });
@@ -175,6 +203,7 @@ export default function RegionWeatherGlyph({
   title: titleProp,
   variant = 'default',
   eager = false,
+  animated = false,
 }) {
   const { t } = useTranslation();
   const wrapRef = useRef(null);
@@ -281,7 +310,16 @@ export default function RegionWeatherGlyph({
         height: size,
       }}
     >
-      {WIcon && glyphProps ? (
+      {animated ? (
+        <img
+          src={weatherGifForIcon(WIcon)}
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          style={{ display: 'block', width: size, height: size, objectFit: 'contain' }}
+        />
+      ) : WIcon && glyphProps ? (
         <WIcon size={size} {...glyphProps} aria-hidden />
       ) : (
         <Cloud
