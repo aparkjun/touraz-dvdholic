@@ -1379,9 +1379,13 @@ function buildPlaceGroups(list) {
 const cssBlock = `
 .tg-section {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin: 24px 0 8px;
 }
 .tg-header {
+  max-width: 100%;
+  min-width: 0;
   padding: 0 4px 12px;
 }
 .tg-title {
@@ -1404,12 +1408,13 @@ const cssBlock = `
 }
 .tg-places {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding: 12px 2px 2px;
-  scrollbar-width: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 12px 0 2px;
 }
-.tg-places::-webkit-scrollbar { display: none; }
 .tg-place {
   flex: 0 0 auto;
   display: inline-flex;
