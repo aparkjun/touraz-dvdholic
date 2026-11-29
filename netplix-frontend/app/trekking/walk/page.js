@@ -41,6 +41,30 @@ function TrekkingWalkInner() {
   const watchIdRef = useRef(null);
 
   useEffect(() => {
+    const nav = document.querySelector('.app-nav');
+    const html = document.documentElement;
+    const apply = () => {
+      const h = nav ? Math.round(nav.getBoundingClientRect().height) : 64;
+      html.style.setProperty('--twk-nav-h', `${h}px`);
+    };
+    const prevHtml = html.style.overflow;
+    const prevBody = document.body.style.overflow;
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    apply();
+    const ro = nav ? new ResizeObserver(apply) : null;
+    if (nav && ro) ro.observe(nav);
+    window.addEventListener('resize', apply);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', apply);
+      html.style.overflow = prevHtml;
+      document.body.style.overflow = prevBody;
+      html.style.removeProperty('--twk-nav-h');
+    };
+  }, []);
+
+  useEffect(() => {
     const saved =
       fromParam && fromParam.startsWith('/trekking')
         ? fromParam
@@ -240,9 +264,16 @@ export default function TrekkingWalkPage() {
 
 const cssBlock = `
 .twk-root {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: var(--twk-nav-h, calc(env(safe-area-inset-top, 0px) + 64px));
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   background: #0a0f14;
   color: #ecfdf5;
 }
@@ -250,12 +281,10 @@ const cssBlock = `
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 0 0 auto;
   padding: 10px 12px;
-  padding-top: max(10px, env(safe-area-inset-top));
   background: rgba(10, 15, 20, 0.95);
   border-bottom: 1px solid rgba(110, 231, 183, 0.2);
-  position: sticky;
-  top: 0;
   z-index: 20;
 }
 .twk-back {
@@ -281,9 +310,17 @@ const cssBlock = `
   white-space: nowrap;
 }
 .twk-map-wrap {
-  flex: 1;
-  min-height: 42vh;
+  flex: 1 1 auto;
+  min-height: 0;
   position: relative;
+  background: #111827;
+}
+.twk-map-wrap > .twk-leaflet,
+.twk-map-wrap .leaflet-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   background: #111827;
 }
 .twk-status {
@@ -292,6 +329,7 @@ const cssBlock = `
   color: #9ca3af;
 }
 .twk-panel {
+  flex: 0 0 auto;
   padding: 14px 16px 20px;
   padding-bottom: max(20px, env(safe-area-inset-bottom));
   background: #0a0f14;
