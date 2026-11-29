@@ -1157,6 +1157,7 @@ export default function CampingPage() {
 }
 
 const cssBlock = `
+@import url("https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&display=swap");
 .cmp-root {
   min-height: 100vh;
   position: relative;
@@ -1471,24 +1472,51 @@ const cssBlock = `
 
 .cmp-chips {
   margin-top: 14px;
-  display: flex; flex-wrap: wrap; gap: 8px;
+  padding-top: 14px;
+  display: flex; flex-wrap: wrap; gap: 12px 8px;
   justify-content: center;
 }
 .cmp-chip {
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(255,255,255,0.1);
-  color: #dcdcdc;
-  font-size: 0.82rem;
-  padding: 6px 12px;
-  border-radius: 999px;
+  position: relative;
+  background: #ffffff;
+  border: 1.5px solid #111111;
+  color: #111111;
+  font-family: "신명조", "Nanum Myeongjo", "나눔명조", "Batang", "바탕", serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.15;
+  padding: 8px 14px 9px;
+  border-radius: 16px;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.cmp-chip:hover { background: rgba(255,255,255,0.1); color: #fff; }
+.cmp-chip::before,
+.cmp-chip::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  width: 16px;
+  height: 13px;
+  clip-path: polygon(0% 100%, 38% 0%, 100% 62%);
+}
+.cmp-chip::before {
+  top: -12px;
+  background: #111111;
+}
+.cmp-chip::after {
+  top: -10px;
+  left: 15px;
+  width: 14px;
+  height: 12px;
+  background: #ffffff;
+}
+.cmp-chip:hover,
 .cmp-chip-active {
-  background: linear-gradient(135deg, rgba(34,197,94,0.25) 0%, rgba(14,165,233,0.2) 100%);
-  border-color: rgba(34,197,94,0.55);
-  color: #fff;
+  background: #ffffff;
+  color: #111111;
+  border-color: #111111;
+}
+.cmp-chip-active {
+  box-shadow: 0 0 0 1px #111111;
 }
 
 .cmp-nearby-panel {
