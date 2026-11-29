@@ -317,7 +317,15 @@ export default function RegionWeatherGlyph({
           width={size}
           height={size}
           draggable={false}
-          style={{ display: 'block', width: size, height: size, objectFit: 'contain' }}
+          style={{
+            display: 'block',
+            width: size,
+            height: size,
+            objectFit: 'contain',
+            filter: onLight
+              ? 'drop-shadow(0 0 0.6px rgba(30, 41, 59, 0.85)) drop-shadow(0 1px 1px rgba(15, 23, 42, 0.35))'
+              : undefined,
+          }}
         />
       ) : WIcon && glyphProps ? (
         <WIcon size={size} {...glyphProps} aria-hidden />

@@ -1125,9 +1125,10 @@ function CineTripPageInner() {
                 {region.areaCode != null && (
                   <RegionWeatherGlyph
                     regionCode={region.areaCode}
-                    size={18}
+                    size={26}
                     variant={active ? 'default' : 'onLight'}
                     eager
+                    animated
                   />
                 )}
               </motion.button>
