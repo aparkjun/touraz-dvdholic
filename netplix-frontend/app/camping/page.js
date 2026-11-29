@@ -6,7 +6,8 @@
  * 데이터 소스:
  *  - GET /api/v1/camping?limit=0              (전국 전체, basedList)
  *  - GET /api/v1/camping/nearby 는 반경이 30km 로 잘린다.
- *    "내 주변 야영장 찾기" 는 가장 가까운 야영장이 속한 시(광역시는 시 전체, 도는 시·군)만 가까운 순으로 보여 준다.
+ *    "내 주변 야영장 찾기" 는 현재 좌표의 시·군 야영장만 가까운 순으로 보여 준다.
+ *    옆 시·군 야영장이 더 가까워도 그 경계 밖으로 넘기지 않는다.
  *  - GET /api/v1/camping/search?q=<keyword>   (searchList)
  *
  * UI 구성:
@@ -27,6 +28,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import axios from "@/lib/axiosConfig";
 import { getDeviceLocation } from "@/lib/geolocation";
+import { reverseAdminNames } from "@/lib/gasSafety";
 import AmbientBackdrop from "@/components/AmbientBackdrop";
 import RegionWeatherGlyph from "@/components/RegionWeatherGlyph";
 import { resolveAreaCode } from "@/lib/regionAreaCode";
@@ -108,11 +110,41 @@ function rankCampsitesByDistance(sites, lat, lon) {
     });
 }
 
+function provinceFamily(name) {
+  const n = (name || "").trim();
+  if (n.startsWith("강원")) return "강원";
+  if (n.startsWith("전북") || n.startsWith("전라북")) return "전북";
+  if (n.includes("전남광주") || n.startsWith("전남") || n.startsWith("전라남")) return "전남";
+  if (n.startsWith("광주")) return "광주";
+  if (n.startsWith("제주")) return "제주";
+  if (n.startsWith("서울")) return "서울";
+  if (n.startsWith("부산")) return "부산";
+  if (n.startsWith("대구")) return "대구";
+  if (n.startsWith("인천")) return "인천";
+  if (n.startsWith("대전")) return "대전";
+  if (n.startsWith("울산")) return "울산";
+  if (n.startsWith("세종")) return "세종";
+  if (n.startsWith("경기")) return "경기";
+  if (n.startsWith("충북") || n.startsWith("충청북")) return "충북";
+  if (n.startsWith("충남") || n.startsWith("충청남")) return "충남";
+  if (n.startsWith("경북") || n.startsWith("경상북")) return "경북";
+  if (n.startsWith("경남") || n.startsWith("경상남")) return "경남";
+  return "";
+}
+
 function provinceKey(doNm) {
-  const name = doNm || "";
-  if (name.startsWith("강원")) return "강원";
-  if (name.startsWith("전북") || name.startsWith("전라북")) return "전북";
-  return name;
+  return provinceFamily(doNm) || (doNm || "");
+}
+
+function isLocalCityName(name) {
+  const n = (name || "").trim();
+  if (!n || n === "대한민국") return false;
+  if (/(특별시|광역시|특별자치시|특별자치도|도)$/.test(n)) return false;
+  return /(시|군)$/.test(n);
+}
+
+function isMetroName(name) {
+  return /(특별시|광역시|특별자치시)$/.test((name || "").trim());
 }
 
 /** 특별시·광역시·세종은 시 전체. 전남광주 안의 구도 광주 시. 도는 시·군. */
@@ -133,13 +165,45 @@ function cityUnitOf(site) {
   };
 }
 
-/** 가장 가까운 야영장의 시·군만 남긴다. */
+/** 가장 가까운 야영장의 시·군. 좌표의 행정구역을 못 읽을 때만 쓴다. */
 function nearestCityCampsites(ranked) {
   const nearest = ranked.find((site) => site.distanceKm != null && cityUnitOf(site));
   const city = nearest ? cityUnitOf(nearest) : null;
   if (!city) return { sites: ranked, label: "" };
   const sites = ranked.filter((site) => cityUnitOf(site)?.key === city.key);
   return { sites, label: city.label };
+}
+
+/** 현재 좌표의 시·군. 옆 시·군이 더 가까워도 그 이름은 쓰지 않는다. */
+function campsitesInAdmin(ranked, info) {
+  const names = [];
+  for (const item of [info?.sido, ...(info?.parts || [])]) {
+    const n = String(item || "").trim();
+    if (n && !names.includes(n)) names.push(n);
+  }
+  if (!names.length) return null;
+  const families = new Set(names.map(provinceFamily).filter(Boolean));
+  const local = [...names].reverse().find(isLocalCityName);
+  if (local) {
+    const sites = ranked.filter((site) => {
+      if ((site?.sigunguNm || "").trim() !== local) return false;
+      const family = provinceFamily(site?.doNm);
+      return !family || families.has(family);
+    });
+    const sample = sites.find((site) => cityUnitOf(site));
+    return { sites, label: sample ? cityUnitOf(sample).label : local };
+  }
+  const metro = names.find(isMetroName);
+  if (!metro) return null;
+  const metroFamily = provinceFamily(metro);
+  const sites = ranked.filter((site) => {
+    const unit = cityUnitOf(site);
+    if (!unit || !unit.key.startsWith("metro:")) return false;
+    if (unit.label === metro) return true;
+    return Boolean(metroFamily) && provinceFamily(unit.label) === metroFamily;
+  });
+  if (!sites.length) return null;
+  return { sites, label: cityUnitOf(sites[0])?.label || metro };
 }
 
 /**
@@ -505,7 +569,15 @@ function CampingInner() {
       const res = await axios.get(`/api/v1/camping`, { params: { limit: 0 } });
       const data = Array.isArray(res?.data?.data) ? res.data.data : [];
       const ranked = rankCampsitesByDistance(data, lat, lon);
-      const { sites: nearestCity, label } = nearestCityCampsites(ranked);
+      let picked = null;
+      try {
+        const admin = await reverseAdminNames({ lat, lon });
+        picked = campsitesInAdmin(ranked, admin);
+      } catch (_) {
+        picked = null;
+      }
+      if (!picked) picked = nearestCityCampsites(ranked);
+      const { sites: nearestCity, label } = picked;
       setNearbyCity(label);
       setSites(nearestCity);
       setVisibleCount(Math.min(PAGE_SIZE, nearestCity.length));

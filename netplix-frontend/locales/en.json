@@ -514,7 +514,7 @@
     "locationUnavailable": "Could not detect your location. Please allow location access or check your network.",
     "noNearbyRadius": "No campsites within {{radius}}km.",
     "nearbyFetchFailed": "Failed to fetch nearby campsites.",
-    "nearbyCity": "Nearest city · {{city}}",
+    "nearbyCity": "Your city · {{city}}",
     "exit": "Exit nearby mode",
     "list": "List",
     "map": "Map",
