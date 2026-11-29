@@ -254,30 +254,62 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
           }
         }
         .pgs-screen {
-          background: #000;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: clamp(48px, 8vh, 88px);
+          padding: 28px 0 96px;
         }
         .pgs-screen-slide {
           position: relative;
-          height: 100dvh;
-          width: 100%;
-          scroll-snap-align: start;
-          background: #000;
+          width: min(880px, calc(100vw - 48px));
+          scroll-margin-top: 84px;
         }
-        .pgs-screen-slide img {
+        .pgs-screen-mat {
+          position: relative;
+          aspect-ratio: 3 / 2;
+          padding: 16px;
+          border-radius: 18px;
+          background:
+            linear-gradient(#141418, #101014) padding-box,
+            linear-gradient(145deg, rgba(251,191,36,0.55), rgba(255,255,255,0.16) 42%, rgba(148,163,184,0.22)) border-box;
+          border: 1px solid transparent;
+          box-shadow:
+            0 1px 0 rgba(255,255,255,0.06) inset,
+            0 28px 64px rgba(0,0,0,0.42);
+        }
+        .pgs-screen-mat img {
           width: 100%;
           height: 100%;
-          object-fit: cover;
+          object-fit: contain;
           display: block;
-          background: #000;
+          border-radius: 8px;
+          background: #070709;
+        }
+        .pgs-screen-index {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          margin: 16px 0 0;
+          font-size: 11px;
+          letter-spacing: 0.24em;
+          color: rgba(226,232,240,0.62);
+          font-variant-numeric: tabular-nums;
+        }
+        .pgs-screen-rule {
+          width: 32px;
+          height: 1px;
+          background: rgba(251,191,36,0.5);
         }
         .pgs-screen-more {
           position: absolute;
-          top: calc(env(safe-area-inset-top, 0px) + 76px);
-          right: max(12px, env(safe-area-inset-right, 0px));
+          top: 12px;
+          right: 12px;
           z-index: 4;
-          width: 44px;
-          height: 44px;
-          border-radius: 22px;
+          width: 40px;
+          height: 40px;
+          border-radius: 20px;
           border: 1px solid rgba(255,255,255,0.28);
           background: rgba(10,10,15,0.72);
           color: #fff;
@@ -294,16 +326,25 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
         }
         .pgs-screen-info {
           position: fixed;
-          left: max(12px, env(safe-area-inset-left, 0px));
-          right: max(12px, env(safe-area-inset-right, 0px));
+          left: 0;
+          right: 0;
           bottom: max(16px, env(safe-area-inset-bottom, 0px));
-          z-index: 3;
+          z-index: 30;
+          display: flex;
+          justify-content: center;
+          padding: 0 16px;
+          pointer-events: none;
+        }
+        .pgs-screen-caption {
+          pointer-events: auto;
+          width: min(520px, 100%);
           max-height: min(46dvh, 360px);
           overflow: auto;
-          padding: 16px 16px 18px;
-          border-radius: 16px;
-          background: rgba(10,10,15,0.92);
-          border: 1px solid rgba(255,255,255,0.14);
+          padding: 18px 18px 16px;
+          border-radius: 18px;
+          background: rgba(12,12,16,0.94);
+          border: 1px solid rgba(251,191,36,0.28);
+          box-shadow: 0 18px 48px rgba(0,0,0,0.45);
           color: #e2e8f0;
           text-align: left;
         }
@@ -358,9 +399,10 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
                 key={i}
                 style={{
                   flex: '0 0 auto',
-                  width: isScreen ? '100%' : 200,
-                  height: isScreen ? '100dvh' : 140,
-                  borderRadius: isScreen ? 0 : 12,
+                  width: isScreen ? 'min(880px, calc(100vw - 48px))' : 200,
+                  height: isScreen ? 'auto' : 140,
+                  aspectRatio: isScreen ? '3 / 2' : undefined,
+                  borderRadius: isScreen ? 18 : 12,
                   background: 'linear-gradient(90deg, #1a1a1a 0%, #2a2a2a 50%, #1a1a1a 100%)',
                   backgroundSize: '200% 100%',
                   animation: 'cinetrip-shimmer 1.5s infinite',
@@ -373,27 +415,34 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
               const infoOpen = infoId === slideId;
               return (
               <article key={slideId} className="pgs-screen-slide">
-                <FastImg
-                  src={p.imageUrl || p.thumbnailUrl}
-                  fallbackSrc={p.thumbnailUrl}
-                  mode="full"
-                  alt={p.title || '관광 사진'}
-                  draggable={false}
-                  onContextMenu={(e) => e.preventDefault()}
-                  onDragStart={(e) => e.preventDefault()}
-                />
-                <button
-                  type="button"
-                  className={`pgs-screen-more${infoOpen ? ' is-on' : ''}`}
-                  aria-label={infoOpen ? '설명 닫기' : '설명'}
-                  aria-pressed={infoOpen}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setInfoId((cur) => (cur === slideId ? null : slideId));
-                  }}
-                >
-                  <MoreHorizontal size={22} />
-                </button>
+                <div className="pgs-screen-mat">
+                  <FastImg
+                    src={p.imageUrl || p.thumbnailUrl}
+                    fallbackSrc={p.thumbnailUrl}
+                    mode="full"
+                    alt={p.title || '관광 사진'}
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onDragStart={(e) => e.preventDefault()}
+                  />
+                  <button
+                    type="button"
+                    className={`pgs-screen-more${infoOpen ? ' is-on' : ''}`}
+                    aria-label={infoOpen ? '설명 닫기' : '설명'}
+                    aria-pressed={infoOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setInfoId((cur) => (cur === slideId ? null : slideId));
+                    }}
+                  >
+                    <MoreHorizontal size={20} />
+                  </button>
+                </div>
+                <p className="pgs-screen-index" aria-hidden="true">
+                  <span>{String(idx + 1).padStart(2, '0')}</span>
+                  <span className="pgs-screen-rule" />
+                  <span>{String(photos.length).padStart(2, '0')}</span>
+                </p>
                 <AnimatePresence>
                   {infoOpen && (
                     <motion.div
@@ -404,7 +453,9 @@ export default function PhotoGalleryStrip({ areaCode = null, keyword = null, lim
                       exit={{ opacity: 0, y: 18 }}
                       transition={{ duration: 0.2, ease: 'easeOut' }}
                     >
-                      <PhotoInfo photo={p} />
+                      <div className="pgs-screen-caption">
+                        <PhotoInfo photo={p} />
+                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
