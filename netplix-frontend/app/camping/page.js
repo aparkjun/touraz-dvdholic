@@ -1377,23 +1377,23 @@ const cssBlock = `
 
 .cmp-nearby-panel {
   max-width: 1200px; margin: 16px auto 0; padding: 12px 16px;
-  background: rgba(34,197,94,0.08);
-  border: 1px solid rgba(34,197,94,0.22);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
   border-radius: 12px;
 }
 .cmp-nearby-top { display: flex; justify-content: space-between; align-items: center; }
-.cmp-nearby-info { display: flex; align-items: center; gap: 6px; color: #86efac; font-weight: 700; font-size: 0.9rem; }
-.cmp-nearby-src { font-size: 0.72rem; color: rgba(255,255,255,0.4); font-weight: 400; }
-.cmp-nearby-close { background: none; border: none; color: rgba(255,255,255,0.5); cursor: pointer; padding: 4px; }
+.cmp-nearby-info { display: flex; align-items: center; gap: 6px; color: #14532d; font-weight: 700; font-size: 0.9rem; }
+.cmp-nearby-src { font-size: 0.72rem; color: #4b5563; font-weight: 400; }
+.cmp-nearby-close { background: none; border: none; color: #374151; cursor: pointer; padding: 4px; }
 .cmp-nearby-radius {
   display: flex; flex-wrap: wrap; align-items: center;
   gap: 8px; margin-top: 10px;
-  font-size: 0.85rem; color: rgba(255,255,255,0.7);
+  font-size: 0.85rem; color: #374151;
 }
 .cmp-radius-chip {
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.1);
-  color: #dcdcdc;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  color: #1f2937;
   font-size: 0.8rem; padding: 4px 10px;
   border-radius: 999px; cursor: pointer;
 }
@@ -1401,7 +1401,7 @@ const cssBlock = `
   background: linear-gradient(135deg, #16a34a, #0ea5e9);
   color: #fff; border-color: transparent;
 }
-.cmp-nearby-error { margin-top: 8px; color: #fda4af; font-size: 0.82rem; }
+.cmp-nearby-error { margin-top: 8px; color: #e11d48; font-size: 0.82rem; }
 
 .cmp-toolbar {
   max-width: 1200px; margin: 16px auto 0;
