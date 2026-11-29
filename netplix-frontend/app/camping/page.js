@@ -1035,21 +1035,35 @@ const cssBlock = `
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(34, 197, 94, 0.1);
-  border: 1px solid rgba(34, 197, 94, 0.28);
-  color: #86efac;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.2) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.12) 100%),
+    #ffe56a;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  color: #854d0e;
   padding: 10px 16px;
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(202, 138, 4, 0.28);
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
-.cmp-nearby-btn:hover { background: rgba(34, 197, 94, 0.18); }
+.cmp-nearby-btn:hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.3) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.16) 100%),
+    #fff1a0;
+  border-color: rgba(255, 255, 255, 0.95);
+  color: #854d0e;
+}
 .cmp-nearby-btn-active {
-  background: linear-gradient(135deg, #16a34a, #10b981);
-  color: #fff; border-color: transparent;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.2) 42%, rgba(255, 255, 255, 0) 43%, rgba(255, 255, 255, 0.12) 100%),
+    #ffe56a;
+  color: #854d0e;
+  border-color: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 0 0 2px rgba(234, 179, 8, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 .cmp-nearby-btn:disabled { cursor: wait; opacity: 0.85; }
 
