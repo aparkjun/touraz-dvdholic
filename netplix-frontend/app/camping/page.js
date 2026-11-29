@@ -1472,51 +1472,41 @@ const cssBlock = `
 
 .cmp-chips {
   margin-top: 14px;
-  padding-top: 14px;
-  display: flex; flex-wrap: wrap; gap: 12px 8px;
+  display: flex; flex-wrap: wrap; gap: 16px 30px;
   justify-content: center;
 }
 .cmp-chip {
   position: relative;
   background: #ffffff;
-  border: 1.5px solid #111111;
+  border: none;
   color: #111111;
   font-family: "신명조", "Nanum Myeongjo", "나눔명조", "Batang", "바탕", serif;
   font-weight: 700;
   font-size: 0.95rem;
   line-height: 1.15;
-  padding: 8px 14px 9px;
-  border-radius: 16px;
+  padding: 8px 18px 9px 14px;
+  border-radius: 18px;
   cursor: pointer;
+  filter:
+    drop-shadow(0.7px 0 0 #111111)
+    drop-shadow(-0.7px 0 0 #111111)
+    drop-shadow(0 0.7px 0 #111111)
+    drop-shadow(0 -0.7px 0 #111111);
 }
-.cmp-chip::before,
 .cmp-chip::after {
   content: "";
   position: absolute;
-  left: 14px;
-  width: 16px;
-  height: 13px;
-  clip-path: polygon(0% 100%, 38% 0%, 100% 62%);
-}
-.cmp-chip::before {
-  top: -12px;
-  background: #111111;
-}
-.cmp-chip::after {
-  top: -10px;
-  left: 15px;
-  width: 14px;
-  height: 12px;
-  background: #ffffff;
+  right: -20px;
+  bottom: 1px;
+  width: 36px;
+  height: 26px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 70'><path fill='%23ffffff' d='M0 18L0 48Q40 60 86 14Q70 24 36 26Q14 26 0 18Z'/></svg>") center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 .cmp-chip:hover,
 .cmp-chip-active {
   background: #ffffff;
   color: #111111;
-  border-color: #111111;
-}
-.cmp-chip-active {
-  box-shadow: 0 0 0 1px #111111;
 }
 
 .cmp-nearby-panel {
