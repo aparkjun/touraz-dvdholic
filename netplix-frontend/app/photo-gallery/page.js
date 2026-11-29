@@ -407,23 +407,25 @@ const cssBlock = `
   gap: 8px;
 }
 .pgp-chip {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #dcdcdc;
+  background: #d4ff9e;
+  border: 1px solid #8ef06a;
+  color: #166534;
   font-size: 0.82rem;
   padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 .pgp-chip:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: #e9ffc4;
+  border-color: #a3f57a;
+  color: #166534;
 }
 .pgp-chip-active {
-  background: linear-gradient(135deg, rgba(244,114,182,0.18) 0%, rgba(167,139,250,0.18) 100%);
-  border-color: rgba(244, 114, 182, 0.5);
-  color: #fff;
+  background: #b6f56a;
+  border-color: #5ee04a;
+  color: #14532d;
+  box-shadow: 0 4px 14px rgba(140, 230, 70, 0.45);
 }
 
 .pgp-main {
