@@ -861,6 +861,7 @@ function CampingCard({ site, weatherRegionCode }) {
     </>
   );
 
+  const shell = <div className="cmp-card-pop">{inner}</div>;
   if (detailHref) {
     return (
       <article
@@ -871,11 +872,11 @@ function CampingCard({ site, weatherRegionCode }) {
         onClick={onCardClick}
         onKeyDown={onCardKeyDown}
       >
-        {inner}
+        {shell}
       </article>
     );
   }
-  return <article className="cmp-card">{inner}</article>;
+  return <article className="cmp-card">{shell}</article>;
 }
 
 function renderBadges(induty) {
@@ -1133,13 +1134,20 @@ const cssBlock = `
 @media (min-width: 1200px) { .cmp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 .cmp-card {
+  position: relative;
+  color: #f1f1f1;
+  display: flex; flex-direction: column;
+}
+.cmp-card:hover { z-index: 3; }
+.cmp-card-pop {
   background: rgba(20, 24, 22, 0.85);
   border: 1px solid rgba(255,255,255,0.06);
   border-radius: 14px; overflow: hidden;
-  color: #f1f1f1;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   box-shadow: 0 2px 8px rgba(0,0,0,0.25);
   display: flex; flex-direction: column;
+  height: 100%;
+  transform: translateY(0) scale(1) rotate(0deg);
+  transition: transform 0.26s cubic-bezier(0.34, 1.7, 0.5, 1), box-shadow 0.2s ease, border-color 0.16s ease;
 }
 .cmp-card-link {
   text-decoration: none; color: inherit;
@@ -1149,10 +1157,17 @@ const cssBlock = `
   outline: 2px solid #22c55e;
   outline-offset: 2px;
 }
-.cmp-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(34, 197, 94, 0.35);
-  box-shadow: 0 10px 24px rgba(0,0,0,0.4);
+.cmp-card:hover .cmp-card-pop {
+  animation: cmp-card-bounce 0.38s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  border-color: rgba(34, 197, 94, 0.5);
+  box-shadow: 0 26px 36px rgba(0,0,0,0.5);
+}
+@keyframes cmp-card-bounce {
+  0%   { transform: translateY(0) scale(1) rotate(0deg); }
+  36%  { transform: translateY(-24px) scale(1.06) rotate(-1.6deg); }
+  62%  { transform: translateY(-6px) scale(1.02) rotate(0.8deg); }
+  82%  { transform: translateY(-16px) scale(1.045) rotate(-0.4deg); }
+  100% { transform: translateY(-12px) scale(1.035) rotate(0deg); }
 }
 .cmp-img {
   position: relative;
@@ -1165,6 +1180,14 @@ const cssBlock = `
   position: absolute; inset: 0;
   width: 100%; height: 100%;
   object-fit: cover; display: block;
+  transition: transform 0.28s cubic-bezier(0.34, 1.55, 0.45, 1);
+}
+.cmp-card:hover .cmp-img img { transform: scale(1.08) translateY(-4%); }
+.cmp-skeleton {
+  background: rgba(20, 24, 22, 0.85);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
 }
 .cmp-img-placeholder {
   position: absolute; inset: 0;
@@ -1225,6 +1248,10 @@ const cssBlock = `
 .cmp-home:hover { color: #bae6fd; }
 
 .cmp-skeleton { cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .cmp-card-pop, .cmp-img img { transition: none; animation: none; }
+  .cmp-card:hover .cmp-card-pop, .cmp-card:hover .cmp-img img { transform: none; animation: none; }
+}
 .cmp-sk-img, .cmp-sk-line {
   background: linear-gradient(90deg, #202320 0%, #2c302d 50%, #202320 100%);
   background-size: 200% 100%;
